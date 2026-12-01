@@ -336,7 +336,7 @@ export default function StaffFinanceIndex({
                     </div>
                 </section>
 
-                <div className="grid gap-6 lg:grid-cols-2">
+                <div className="grid items-start gap-6 lg:grid-cols-2">
                     <section className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
                         <h2 className="font-display text-lg font-bold text-[#0F172A]">
                             Pelunasan SPP Tunai di Tempat (

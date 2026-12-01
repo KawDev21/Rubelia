@@ -89,12 +89,12 @@ export default function GradesIndex({
                 </div>
 
                 <div
-                    className={`grid gap-6 ${canInput ? 'lg:grid-cols-[1fr_1.8fr]' : ''}`}
+                    className={`grid items-start gap-6 ${canInput ? 'lg:grid-cols-[380px_1fr]' : ''}`}
                 >
                     {canInput && (
                         <form
                             onSubmit={submit}
-                            className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6"
+                            className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6 lg:sticky lg:top-24"
                         >
                             <h2 className="font-display text-lg font-bold text-[#0F172A]">
                                 Input Nilai Baru
@@ -165,7 +165,7 @@ export default function GradesIndex({
                                 />
                             </div>
 
-                            <div className="grid grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <div>
                                     <Label>Tanggal Penilaian</Label>
                                     <Input
@@ -228,105 +228,185 @@ export default function GradesIndex({
                     )}
 
                     <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[600px] text-left text-sm">
-                                <thead>
-                                    <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#475569] uppercase">
-                                        <th className="px-3 py-2.5">Tanggal</th>
-                                        {canInput && (
-                                            <th className="px-3 py-2.5">
-                                                Murid
-                                            </th>
-                                        )}
-                                        <th className="px-3 py-2.5">
-                                            Materi / Topik
-                                        </th>
-                                        <th className="px-3 py-2.5">Nilai</th>
-                                        <th className="px-3 py-2.5">
-                                            Catatan Mentor
-                                        </th>
-                                        {canInput && (
-                                            <th className="px-3 py-2.5 text-right">
-                                                Aksi
-                                            </th>
-                                        )}
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-[#F1F5F9]">
-                                    {grades.data.length === 0 ? (
-                                        <tr>
-                                            <td
-                                                colSpan={6}
-                                                className="py-8 text-center text-[#64748B]"
-                                            >
-                                                Belum ada data nilai tercatat.
-                                            </td>
-                                        </tr>
-                                    ) : (
-                                        grades.data.map((g) => (
-                                            <tr key={g.id}>
-                                                <td className="px-3 py-3 font-mono text-xs">
-                                                    {g.graded_at}
-                                                </td>
-                                                {canInput && (
-                                                    <td className="px-3 py-3 font-semibold text-[#0F172A]">
-                                                        {g.student?.user?.name}{' '}
-                                                        <span className="font-mono text-xs text-[#64748B]">
-                                                            (
-                                                            {
-                                                                g.student
-                                                                    ?.student_code
-                                                            }
-                                                            )
-                                                        </span>
-                                                    </td>
-                                                )}
-                                                <td className="px-3 py-3">
+                        {grades.data.length === 0 ? (
+                            <p className="py-8 text-center text-sm text-[#64748B]">
+                                Belum ada data nilai tercatat.
+                            </p>
+                        ) : (
+                            <>
+                                {/* Mobile Stacked Cards (< 768px) */}
+                                <div className="space-y-3 md:hidden">
+                                    {grades.data.map((g) => (
+                                        <div
+                                            key={g.id}
+                                            className="space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
+                                        >
+                                            <div className="flex items-start justify-between gap-2">
+                                                <div className="min-w-0">
                                                     <p className="font-semibold text-[#0F172A]">
                                                         {g.subject_topic}
                                                     </p>
-                                                    <p className="text-xs text-[#64748B]">
-                                                        {g.study_class?.name} |
-                                                        Mentor:{' '}
-                                                        {g.mentor?.name ?? '-'}
-                                                    </p>
-                                                </td>
-                                                <td className="px-3 py-3">
-                                                    <span className="rounded-lg bg-[#FEF9C3] px-2.5 py-1 font-mono text-sm font-bold text-[#0F172A]">
-                                                        {g.score}
-                                                    </span>
-                                                </td>
-                                                <td className="px-3 py-3 text-xs text-[#475569]">
-                                                    {g.notes || '-'}
-                                                </td>
-                                                {canInput && (
-                                                    <td className="px-3 py-3 text-right">
-                                                        <Button
-                                                            type="button"
-                                                            size="sm"
-                                                            variant="outline"
-                                                            onClick={() => {
-                                                                if (
-                                                                    confirm(
-                                                                        'Hapus data nilai ini?',
-                                                                    )
-                                                                ) {
-                                                                    router.delete(
-                                                                        `/grades/${g.id}`,
-                                                                    );
+                                                    {canInput && (
+                                                        <p className="text-xs font-medium text-[#334155]">
+                                                            {
+                                                                g.student?.user
+                                                                    ?.name
+                                                            }{' '}
+                                                            <span className="font-mono text-[#64748B]">
+                                                                (
+                                                                {
+                                                                    g.student
+                                                                        ?.student_code
                                                                 }
-                                                            }}
-                                                        >
-                                                            <Trash2 className="size-3.5 text-[#BE123C]" />
-                                                        </Button>
-                                                    </td>
+                                                                )
+                                                            </span>
+                                                        </p>
+                                                    )}
+                                                    <p className="font-mono text-[11px] text-[#64748B]">
+                                                        {g.graded_at} •{' '}
+                                                        {g.study_class?.name ??
+                                                            '-'}
+                                                    </p>
+                                                </div>
+                                                <span className="shrink-0 rounded-lg bg-[#FEF9C3] px-3 py-1 font-mono text-sm font-bold text-[#0F172A]">
+                                                    {g.score}
+                                                </span>
+                                            </div>
+                                            {g.notes && (
+                                                <p className="border-t border-[#E2E8F0] pt-2 text-xs text-[#475569]">
+                                                    Catatan: {g.notes}
+                                                </p>
+                                            )}
+                                            {canInput && (
+                                                <div className="pt-1">
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        className="h-9 w-full rounded-lg bg-white text-xs text-[#BE123C]"
+                                                        onClick={() => {
+                                                            if (
+                                                                confirm(
+                                                                    'Hapus data nilai ini?',
+                                                                )
+                                                            ) {
+                                                                router.delete(
+                                                                    `/grades/${g.id}`,
+                                                                );
+                                                            }
+                                                        }}
+                                                    >
+                                                        <Trash2 className="mr-1.5 size-3.5 text-[#BE123C]" />
+                                                        Hapus Nilai
+                                                    </Button>
+                                                </div>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+
+                                {/* Desktop Table (>= 768px) */}
+                                <div className="hidden overflow-x-auto md:block">
+                                    <table className="w-full text-left text-sm">
+                                        <thead>
+                                            <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#475569] uppercase">
+                                                <th className="px-3 py-2.5">
+                                                    Tanggal
+                                                </th>
+                                                {canInput && (
+                                                    <th className="px-3 py-2.5">
+                                                        Murid
+                                                    </th>
+                                                )}
+                                                <th className="px-3 py-2.5">
+                                                    Materi / Topik
+                                                </th>
+                                                <th className="px-3 py-2.5">
+                                                    Nilai
+                                                </th>
+                                                <th className="px-3 py-2.5">
+                                                    Catatan Mentor
+                                                </th>
+                                                {canInput && (
+                                                    <th className="px-3 py-2.5 text-right">
+                                                        Aksi
+                                                    </th>
                                                 )}
                                             </tr>
-                                        ))
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
+                                        </thead>
+                                        <tbody className="divide-y divide-[#F1F5F9]">
+                                            {grades.data.map((g) => (
+                                                <tr key={g.id}>
+                                                    <td className="px-3 py-3 font-mono text-xs">
+                                                        {g.graded_at}
+                                                    </td>
+                                                    {canInput && (
+                                                        <td className="px-3 py-3 font-semibold text-[#0F172A]">
+                                                            {
+                                                                g.student?.user
+                                                                    ?.name
+                                                            }{' '}
+                                                            <span className="font-mono text-xs text-[#64748B]">
+                                                                (
+                                                                {
+                                                                    g.student
+                                                                        ?.student_code
+                                                                }
+                                                                )
+                                                            </span>
+                                                        </td>
+                                                    )}
+                                                    <td className="px-3 py-3">
+                                                        <p className="font-semibold text-[#0F172A]">
+                                                            {g.subject_topic}
+                                                        </p>
+                                                        <p className="text-xs text-[#64748B]">
+                                                            {
+                                                                g.study_class
+                                                                    ?.name
+                                                            }{' '}
+                                                            | Mentor:{' '}
+                                                            {g.mentor?.name ??
+                                                                '-'}
+                                                        </p>
+                                                    </td>
+                                                    <td className="px-3 py-3">
+                                                        <span className="rounded-lg bg-[#FEF9C3] px-2.5 py-1 font-mono text-sm font-bold text-[#0F172A]">
+                                                            {g.score}
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-3 py-3 text-xs text-[#475569]">
+                                                        {g.notes || '-'}
+                                                    </td>
+                                                    {canInput && (
+                                                        <td className="px-3 py-3 text-right">
+                                                            <Button
+                                                                type="button"
+                                                                size="sm"
+                                                                variant="outline"
+                                                                onClick={() => {
+                                                                    if (
+                                                                        confirm(
+                                                                            'Hapus data nilai ini?',
+                                                                        )
+                                                                    ) {
+                                                                        router.delete(
+                                                                            `/grades/${g.id}`,
+                                                                        );
+                                                                    }
+                                                                }}
+                                                            >
+                                                                <Trash2 className="size-3.5 text-[#BE123C]" />
+                                                            </Button>
+                                                        </td>
+                                                    )}
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </>
+                        )}
                     </div>
                 </div>
             </div>

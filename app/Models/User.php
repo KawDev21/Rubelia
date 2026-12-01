@@ -23,6 +23,8 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string $role
  * @property Carbon|null $birth_date
  * @property string|null $phone
+ * @property string|null $avatar_path
+ * @property string|null $avatar
  * @property bool $is_active
  * @property Carbon|null $email_verified_at
  * @property string $password
@@ -33,12 +35,24 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'role', 'birth_date', 'phone', 'is_active', 'email_verified_at', 'password'])]
+#[Fillable(['name', 'email', 'role', 'birth_date', 'phone', 'avatar_path', 'is_active', 'email_verified_at', 'password'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    /** @var list<string> */
+    protected $appends = ['avatar'];
+
+    public function getAvatarAttribute(): ?string
+    {
+        if (! $this->avatar_path) {
+            return null;
+        }
+
+        return '/storage/'.ltrim($this->avatar_path, '/');
+    }
 
     protected function casts(): array
     {

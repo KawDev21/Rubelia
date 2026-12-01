@@ -199,27 +199,27 @@ export default function StudentsIndex({
             <Head title="Pendaftaran & Data Murid" />
 
             <div className="space-y-6">
-                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
                     <div>
-                        <h1 className="font-display text-2xl font-bold text-[#0F172A]">
+                        <h1 className="font-display text-[clamp(1.375rem,2.3vw,1.75rem)] font-bold text-[#0F172A]">
                             Pendaftaran & Direktori Murid ({students.total}{' '}
                             Murid)
                         </h1>
-                        <p className="text-sm text-[#475569]">
+                        <p className="mt-1 text-sm text-[#475569]">
                             Pendaftaran murid baru otomatis melunasi SPP bulan
                             pertama dan men-generate email{' '}
-                            <span className="font-mono">
+                            <span className="font-mono font-medium text-[#0F172A]">
                                 R[yy][mm][urut]@rubelia.com
                             </span>
                             .
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
+                    <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
                         <Button
                             type="button"
                             onClick={() => setShowRegisterForm((v) => !v)}
-                            className="h-11 bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                            className="col-span-3 h-11 rounded-xl bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04] sm:w-auto"
                         >
                             <UserPlus className="mr-1.5 size-4" />
                             {showRegisterForm
@@ -229,19 +229,27 @@ export default function StudentsIndex({
                         <Button
                             type="button"
                             variant="outline"
-                            className="h-11"
+                            className="h-11 rounded-xl"
                             onClick={() => setShowImportBox((v) => !v)}
                         >
                             <Upload className="mr-1.5 size-4" />
-                            Import Excel
+                            <span className="truncate">Import</span>
                         </Button>
-                        <Button asChild variant="outline" className="h-11">
+                        <Button
+                            asChild
+                            variant="outline"
+                            className="h-11 rounded-xl"
+                        >
                             <a href="/exports/students/excel">
                                 <FileSpreadsheet className="mr-1.5 size-4" />
                                 Excel
                             </a>
                         </Button>
-                        <Button asChild variant="outline" className="h-11">
+                        <Button
+                            asChild
+                            variant="outline"
+                            className="h-11 rounded-xl"
+                        >
                             <a href="/exports/students/pdf">
                                 <Download className="mr-1.5 size-4" />
                                 PDF
@@ -253,7 +261,7 @@ export default function StudentsIndex({
                 {createdStudentCredentials && (
                     <div className="rounded-2xl border-2 border-[#E2A829] bg-[#FEF9C3] p-5">
                         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                            <div className="space-y-1">
+                            <div className="min-w-0 space-y-1">
                                 <span className="inline-flex items-center gap-1.5 rounded-md bg-[#0F172A] px-2.5 py-0.5 text-xs font-semibold text-[#E2A829]">
                                     <KeyRound className="size-3.5" />
                                     Kartu Akun Murid & Wali Murid
@@ -262,14 +270,14 @@ export default function StudentsIndex({
                                     {createdStudentCredentials.name} (
                                     {createdStudentCredentials.student_code})
                                 </h2>
-                                <p className="font-mono text-sm text-[#0F172A]">
+                                <p className="font-mono text-sm break-all text-[#0F172A]">
                                     Email Login:{' '}
                                     <strong>
                                         {
                                             createdStudentCredentials.display_email
                                         }
                                     </strong>{' '}
-                                    | Password Awal:{' '}
+                                    • Password Awal:{' '}
                                     <strong>
                                         {createdStudentCredentials.password}
                                     </strong>
@@ -279,7 +287,7 @@ export default function StudentsIndex({
                                     <strong>
                                         {createdStudentCredentials.class_name}
                                     </strong>{' '}
-                                    | Wali:{' '}
+                                    • Wali:{' '}
                                     <strong>
                                         {
                                             createdStudentCredentials.guardian_name
@@ -287,7 +295,7 @@ export default function StudentsIndex({
                                     </strong>
                                     {createdStudentCredentials.paid_amount >
                                         0 &&
-                                        ` | SPP Bulan Pertama Lunas: ${formatRupiah(createdStudentCredentials.paid_amount)}`}
+                                        ` • SPP Bulan Pertama Lunas: ${formatRupiah(createdStudentCredentials.paid_amount)}`}
                                 </p>
                             </div>
                             <Button
@@ -300,7 +308,7 @@ export default function StudentsIndex({
                                         'Kredensial akun murid berhasil disalin untuk dikirim ke Wali Murid.',
                                     );
                                 }}
-                                className="h-11 bg-[#0F172A] text-white hover:bg-[#1E293B]"
+                                className="h-11 w-full shrink-0 rounded-xl bg-[#0F172A] text-white hover:bg-[#1E293B] sm:w-auto"
                             >
                                 <Copy className="mr-1.5 size-4" />
                                 Salin Data Login
@@ -312,9 +320,9 @@ export default function StudentsIndex({
                 {showImportBox && (
                     <form
                         onSubmit={submitImport}
-                        className="flex flex-col justify-between gap-4 rounded-2xl border border-[#CBD5E1] bg-white p-5 sm:flex-row sm:items-end"
+                        className="flex flex-col justify-between gap-4 rounded-2xl border border-[#CBD5E1] bg-white p-5 lg:flex-row lg:items-end"
                     >
-                        <div className="space-y-1.5">
+                        <div className="min-w-0 flex-1 space-y-1.5">
                             <p className="font-display text-base font-bold text-[#0F172A]">
                                 Import Massal Data Murid Aktif (.xlsx)
                             </p>
@@ -333,12 +341,16 @@ export default function StudentsIndex({
                                     )
                                 }
                                 required
-                                className="mt-2 h-10 max-w-sm"
+                                className="mt-2 h-11 max-w-md rounded-xl"
                             />
                             <InputError message={importForm.errors.file} />
                         </div>
-                        <div className="flex gap-2">
-                            <Button asChild variant="outline" className="h-10">
+                        <div className="grid grid-cols-1 gap-2 sm:flex">
+                            <Button
+                                asChild
+                                variant="outline"
+                                className="h-11 rounded-xl"
+                            >
                                 <a href="/students/import-template">
                                     Unduh Template Excel
                                 </a>
@@ -346,7 +358,7 @@ export default function StudentsIndex({
                             <Button
                                 type="submit"
                                 disabled={importForm.processing}
-                                className="h-10 bg-[#E2A829] font-semibold text-[#0F172A]"
+                                className="h-11 rounded-xl bg-[#E2A829] font-semibold text-[#0F172A]"
                             >
                                 {importForm.processing
                                     ? 'Mengimpor...'
@@ -359,9 +371,9 @@ export default function StudentsIndex({
                 {showRegisterForm && (
                     <form
                         onSubmit={submitRegistration}
-                        className="space-y-4 rounded-2xl border-2 border-[#0F172A] bg-white p-5 sm:p-6"
+                        className="space-y-5 rounded-2xl border-2 border-[#0F172A] bg-white p-5 sm:p-6"
                     >
-                        <div className="flex flex-col justify-between gap-2 border-b border-[#E2E8F0] pb-3 sm:flex-row sm:items-center">
+                        <div className="flex flex-col justify-between gap-3 border-b border-[#E2E8F0] pb-4 sm:flex-row sm:items-center">
                             <div>
                                 <h2 className="font-display text-lg font-bold text-[#0F172A]">
                                     Form Pendaftaran Murid Baru di Rubelia
@@ -372,8 +384,8 @@ export default function StudentsIndex({
                                     menyimpan.
                                 </p>
                             </div>
-                            <span className="rounded-xl bg-[#FEF9C3] px-3.5 py-1.5 font-mono text-sm font-bold text-[#0F172A]">
-                                Biaya Pendaftaran / SPP Awal:{' '}
+                            <span className="w-fit rounded-xl bg-[#FEF9C3] px-3.5 py-1.5 font-mono text-sm font-bold text-[#0F172A]">
+                                SPP Awal:{' '}
                                 {formatRupiah(
                                     selectedLevelObj?.monthly_fee ?? 0,
                                 )}
@@ -381,7 +393,7 @@ export default function StudentsIndex({
                         </div>
 
                         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                            <div>
+                            <div className="grid gap-1.5">
                                 <Label>Nama Lengkap Anak / Murid</Label>
                                 <Input
                                     value={regForm.data.name}
@@ -390,12 +402,12 @@ export default function StudentsIndex({
                                     }
                                     required
                                     placeholder="Nama lengkap murid"
-                                    className="mt-1 h-11"
+                                    className="h-11 rounded-xl"
                                 />
                                 <InputError message={regForm.errors.name} />
                             </div>
 
-                            <div>
+                            <div className="grid gap-1.5">
                                 <Label>
                                     Tanggal Lahir Murid (Password Awal)
                                 </Label>
@@ -409,14 +421,14 @@ export default function StudentsIndex({
                                         )
                                     }
                                     required
-                                    className="mt-1 h-11 font-mono"
+                                    className="h-11 rounded-xl font-mono"
                                 />
                                 <InputError
                                     message={regForm.errors.birth_date}
                                 />
                             </div>
 
-                            <div>
+                            <div className="grid gap-1.5">
                                 <Label>Jenjang Bimbingan</Label>
                                 <select
                                     value={regForm.data.education_level_id}
@@ -425,7 +437,7 @@ export default function StudentsIndex({
                                             Number(e.target.value),
                                         )
                                     }
-                                    className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
+                                    className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
                                 >
                                     {levels.map((l) => (
                                         <option key={l.id} value={l.id}>
@@ -436,10 +448,10 @@ export default function StudentsIndex({
                                 </select>
                             </div>
 
-                            <div className="sm:col-span-2">
+                            <div className="grid gap-1.5 sm:col-span-2">
                                 <Label>
-                                    Pilih Kelas & Jadwal Tersedia (Hanya
-                                    Menampilkan Kelas yang Masih Ada Slot)
+                                    Pilih Kelas & Jadwal Tersedia (Masih Ada
+                                    Slot)
                                 </Label>
                                 <select
                                     value={regForm.data.study_class_id}
@@ -450,7 +462,7 @@ export default function StudentsIndex({
                                         )
                                     }
                                     required
-                                    className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
+                                    className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
                                 >
                                     {filteredClassesForReg.length === 0 && (
                                         <option value="">
@@ -472,7 +484,7 @@ export default function StudentsIndex({
                                 />
                             </div>
 
-                            <div>
+                            <div className="grid gap-1.5">
                                 <Label>Asal Sekolah (Opsional)</Label>
                                 <Input
                                     value={regForm.data.school_name}
@@ -483,11 +495,11 @@ export default function StudentsIndex({
                                         )
                                     }
                                     placeholder="Contoh: SMPN 1"
-                                    className="mt-1 h-11"
+                                    className="h-11 rounded-xl"
                                 />
                             </div>
 
-                            <div>
+                            <div className="grid gap-1.5">
                                 <Label>Nama Wali Murid</Label>
                                 <Input
                                     value={regForm.data.guardian_name}
@@ -499,14 +511,14 @@ export default function StudentsIndex({
                                     }
                                     required
                                     placeholder="Nama Ayah / Ibu / Wali"
-                                    className="mt-1 h-11"
+                                    className="h-11 rounded-xl"
                                 />
                                 <InputError
                                     message={regForm.errors.guardian_name}
                                 />
                             </div>
 
-                            <div>
+                            <div className="grid gap-1.5">
                                 <Label>Nomor WhatsApp Wali Murid (Aktif)</Label>
                                 <Input
                                     value={regForm.data.guardian_phone}
@@ -518,14 +530,14 @@ export default function StudentsIndex({
                                     }
                                     required
                                     placeholder="0812xxxxxxxx"
-                                    className="mt-1 h-11 font-mono"
+                                    className="h-11 rounded-xl font-mono"
                                 />
                                 <InputError
                                     message={regForm.errors.guardian_phone}
                                 />
                             </div>
 
-                            <div>
+                            <div className="grid gap-1.5">
                                 <Label>Alamat Tempat Tinggal</Label>
                                 <Input
                                     value={regForm.data.address}
@@ -536,16 +548,16 @@ export default function StudentsIndex({
                                         )
                                     }
                                     placeholder="Alamat rumah"
-                                    className="mt-1 h-11"
+                                    className="h-11 rounded-xl"
                                 />
                             </div>
                         </div>
 
-                        <div className="flex justify-end gap-2 pt-2">
+                        <div className="flex flex-col-reverse justify-end gap-2 pt-2 sm:flex-row">
                             <Button
                                 type="button"
                                 variant="outline"
-                                className="h-11"
+                                className="h-11 rounded-xl"
                                 onClick={() => setShowRegisterForm(false)}
                             >
                                 Batal
@@ -556,7 +568,7 @@ export default function StudentsIndex({
                                     regForm.processing ||
                                     filteredClassesForReg.length === 0
                                 }
-                                className="h-11 bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                                className="h-11 rounded-xl bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
                             >
                                 {regForm.processing
                                     ? 'Memproses Pendaftaran...'
@@ -569,24 +581,24 @@ export default function StudentsIndex({
                 {editing && (
                     <form
                         onSubmit={submitEdit}
-                        className="space-y-4 rounded-2xl border border-[#E2A829] bg-white p-5"
+                        className="space-y-4 rounded-2xl border-2 border-[#E2A829] bg-white p-5 sm:p-6"
                     >
                         <h3 className="font-display text-base font-bold text-[#0F172A]">
                             Edit Biodata Murid: {editing.name} (
                             {editing.student_code})
                         </h3>
-                        <div className="grid gap-3 sm:grid-cols-3">
-                            <div>
+                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                            <div className="grid gap-1.5">
                                 <Label>Nama Murid</Label>
                                 <Input
                                     value={editForm.data.name}
                                     onChange={(e) =>
                                         editForm.setData('name', e.target.value)
                                     }
-                                    className="mt-1 h-10"
+                                    className="h-11 rounded-xl"
                                 />
                             </div>
-                            <div>
+                            <div className="grid gap-1.5">
                                 <Label>Tanggal Lahir</Label>
                                 <Input
                                     type="date"
@@ -597,10 +609,10 @@ export default function StudentsIndex({
                                             e.target.value,
                                         )
                                     }
-                                    className="mt-1 h-10 font-mono"
+                                    className="h-11 rounded-xl font-mono"
                                 />
                             </div>
-                            <div>
+                            <div className="grid gap-1.5">
                                 <Label>Status Aktif</Label>
                                 <select
                                     value={editForm.data.is_active ? '1' : '0'}
@@ -610,7 +622,7 @@ export default function StudentsIndex({
                                             e.target.value === '1',
                                         )
                                     }
-                                    className="mt-1 h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm"
+                                    className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
                                 >
                                     <option value="1">Aktif Belajar</option>
                                     <option value="0">
@@ -618,7 +630,7 @@ export default function StudentsIndex({
                                     </option>
                                 </select>
                             </div>
-                            <div>
+                            <div className="grid gap-1.5">
                                 <Label>Nama Wali</Label>
                                 <Input
                                     value={editForm.data.guardian_name}
@@ -628,10 +640,10 @@ export default function StudentsIndex({
                                             e.target.value,
                                         )
                                     }
-                                    className="mt-1 h-10"
+                                    className="h-11 rounded-xl"
                                 />
                             </div>
-                            <div>
+                            <div className="grid gap-1.5">
                                 <Label>No. WA Wali</Label>
                                 <Input
                                     value={editForm.data.guardian_phone}
@@ -641,10 +653,10 @@ export default function StudentsIndex({
                                             e.target.value,
                                         )
                                     }
-                                    className="mt-1 h-10 font-mono"
+                                    className="h-11 rounded-xl font-mono"
                                 />
                             </div>
-                            <div>
+                            <div className="grid gap-1.5">
                                 <Label>Kelas Aktif</Label>
                                 <select
                                     value={editForm.data.study_class_id}
@@ -656,7 +668,7 @@ export default function StudentsIndex({
                                                 : '',
                                         )
                                     }
-                                    className="mt-1 h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm"
+                                    className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
                                 >
                                     <option value="">-- Pilih Kelas --</option>
                                     {classes
@@ -677,21 +689,20 @@ export default function StudentsIndex({
                                 </select>
                             </div>
                         </div>
-                        <div className="flex gap-2">
-                            <Button
-                                type="submit"
-                                size="sm"
-                                className="bg-[#E2A829] font-semibold text-[#0F172A]"
-                            >
-                                Simpan Perubahan
-                            </Button>
+                        <div className="flex flex-col-reverse gap-2 sm:flex-row">
                             <Button
                                 type="button"
-                                size="sm"
                                 variant="outline"
+                                className="h-10 rounded-xl"
                                 onClick={() => setEditing(null)}
                             >
                                 Batal
+                            </Button>
+                            <Button
+                                type="submit"
+                                className="h-10 rounded-xl bg-[#E2A829] font-semibold text-[#0F172A]"
+                            >
+                                Simpan Perubahan
                             </Button>
                         </div>
                     </form>
@@ -707,7 +718,7 @@ export default function StudentsIndex({
                                 { preserveState: true },
                             );
                         }}
-                        className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                        className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
                     >
                         <div className="flex flex-wrap gap-1.5">
                             <button
@@ -749,38 +760,129 @@ export default function StudentsIndex({
                             ))}
                         </div>
 
-                        <div className="flex gap-2">
+                        <div className="flex w-full gap-2 lg:w-auto">
                             <Input
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
-                                placeholder="Cari kode R26..., nama murid, wali, WA..."
-                                className="h-10 sm:w-72"
+                                placeholder="Cari kode R26..., nama, wali, WA..."
+                                className="h-10 flex-1 rounded-xl lg:w-72"
                             />
                             <Button
                                 type="submit"
                                 variant="outline"
-                                className="h-10"
+                                className="h-10 shrink-0 rounded-xl px-3.5"
                             >
                                 <Search className="size-4" />
                             </Button>
                         </div>
                     </form>
 
-                    <div className="overflow-x-auto">
-                        <table className="w-full min-w-[780px] text-left text-sm">
+                    {/* Mobile Stacked Cards (< 768px) */}
+                    <div className="space-y-3 md:hidden">
+                        {students.data.map((s) => (
+                            <div
+                                key={s.id}
+                                className="space-y-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
+                            >
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="font-mono text-xs font-bold text-[#0F172A]">
+                                                {s.student_code}
+                                            </span>
+                                            <span
+                                                className={`rounded border px-2 py-0.5 text-[11px] font-semibold ${levelBadgeClass(s.level_slug)}`}
+                                            >
+                                                {s.level_name}
+                                            </span>
+                                            {!s.is_active && (
+                                                <span className="rounded bg-[#FFF1F2] px-1.5 py-0.5 text-[10px] font-bold text-[#BE123C]">
+                                                    NONAKTIF
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="mt-1 font-display text-base font-bold text-[#0F172A]">
+                                            {s.name}
+                                        </p>
+                                        <p className="truncate font-mono text-xs text-[#64748B]">
+                                            {s.email}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="grid gap-1.5 border-t border-[#E2E8F0] pt-2.5 text-xs text-[#475569]">
+                                    <p>
+                                        Kelas:{' '}
+                                        <strong className="text-[#0F172A]">
+                                            {s.active_class_name ??
+                                                'Belum ada kelas'}
+                                        </strong>
+                                    </p>
+                                    <p>
+                                        Wali:{' '}
+                                        <strong className="text-[#0F172A]">
+                                            {s.guardian_name}
+                                        </strong>{' '}
+                                        (
+                                        <span className="font-mono">
+                                            {s.guardian_phone}
+                                        </span>
+                                        )
+                                    </p>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2 pt-1">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-10 rounded-xl bg-white"
+                                        onClick={() => startEdit(s)}
+                                    >
+                                        <Edit3 className="mr-1.5 size-3.5" />
+                                        Edit Biodata
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-10 rounded-xl bg-white"
+                                        onClick={() => {
+                                            if (
+                                                confirm(
+                                                    `Reset password akun ${s.name} kembali ke tanggal lahir?`,
+                                                )
+                                            ) {
+                                                router.post(
+                                                    `/students/${s.id}/reset-password`,
+                                                );
+                                            }
+                                        }}
+                                    >
+                                        <RotateCcw className="mr-1.5 size-3.5" />
+                                        Reset Sandi
+                                    </Button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    {/* Tablet & Desktop Table (>= 768px) */}
+                    <div className="hidden overflow-x-auto md:block">
+                        <table className="w-full text-left text-sm">
                             <thead>
                                 <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#475569] uppercase">
-                                    <th className="px-3 py-3">
+                                    <th className="px-3.5 py-3">
                                         Kode & Email Login
                                     </th>
-                                    <th className="px-3 py-3">Nama Murid</th>
-                                    <th className="px-3 py-3">
+                                    <th className="px-3.5 py-3">Nama Murid</th>
+                                    <th className="px-3.5 py-3">
                                         Jenjang & Kelas
                                     </th>
-                                    <th className="px-3 py-3">
+                                    <th className="px-3.5 py-3">
                                         Wali & WhatsApp
                                     </th>
-                                    <th className="px-3 py-3 text-right">
+                                    <th className="px-3.5 py-3 text-right">
                                         Aksi
                                     </th>
                                 </tr>
@@ -791,7 +893,7 @@ export default function StudentsIndex({
                                         key={s.id}
                                         className="hover:bg-[#F8FAFC]/70"
                                     >
-                                        <td className="px-3 py-3.5">
+                                        <td className="px-3.5 py-3.5">
                                             <p className="font-mono font-bold text-[#0F172A]">
                                                 {s.student_code}
                                             </p>
@@ -799,7 +901,7 @@ export default function StudentsIndex({
                                                 {s.email}
                                             </p>
                                         </td>
-                                        <td className="px-3 py-3.5">
+                                        <td className="px-3.5 py-3.5">
                                             <p className="font-semibold text-[#0F172A]">
                                                 {s.name}
                                             </p>
@@ -815,7 +917,7 @@ export default function StudentsIndex({
                                                 )}
                                             </p>
                                         </td>
-                                        <td className="px-3 py-3.5">
+                                        <td className="px-3.5 py-3.5">
                                             <span
                                                 className={`inline-block rounded border px-2 py-0.5 text-xs font-semibold ${levelBadgeClass(s.level_slug)}`}
                                             >
@@ -829,7 +931,7 @@ export default function StudentsIndex({
                                                 {s.active_class_schedule}
                                             </p>
                                         </td>
-                                        <td className="px-3 py-3.5">
+                                        <td className="px-3.5 py-3.5">
                                             <p className="font-medium text-[#0F172A]">
                                                 {s.guardian_name}
                                             </p>
@@ -837,7 +939,7 @@ export default function StudentsIndex({
                                                 {s.guardian_phone}
                                             </p>
                                         </td>
-                                        <td className="px-3 py-3.5 text-right">
+                                        <td className="px-3.5 py-3.5 text-right">
                                             <div className="inline-flex gap-1.5">
                                                 <Button
                                                     type="button"
@@ -875,7 +977,7 @@ export default function StudentsIndex({
                     </div>
 
                     {students.last_page > 1 && (
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#F1F5F9] pt-4">
+                        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#F1F5F9] pt-4">
                             <p className="text-xs text-[#64748B]">
                                 Halaman {students.current_page} dari{' '}
                                 {students.last_page}

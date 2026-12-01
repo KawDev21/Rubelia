@@ -62,3 +62,27 @@ export function csrfToken(): string {
     const match = document.cookie.match(/XSRF-TOKEN=([^;]+)/);
     return match ? decodeURIComponent(match[1]) : '';
 }
+
+export function formatDateId(dateStr?: string | null): string {
+    if (!dateStr) return '';
+    const clean = dateStr.slice(0, 10);
+    const parts = clean.split('-');
+    if (parts.length !== 3) return dateStr;
+    const [year, month, day] = parts.map(Number);
+    if (!year || !month || !day) return dateStr;
+    const months = [
+        'Januari',
+        'Februari',
+        'Maret',
+        'April',
+        'Mei',
+        'Juni',
+        'Juli',
+        'Agustus',
+        'September',
+        'Oktober',
+        'November',
+        'Desember',
+    ];
+    return `${day} ${months[month - 1] ?? ''} ${year}`.trim();
+}

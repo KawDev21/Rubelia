@@ -182,7 +182,7 @@ class DashboardController extends Controller
             ]);
         }
 
-        $student = $user->student()->with(['educationLevel', 'activeEnrollment.studyClass.mentor'])->first();
+        $student = $user->student()->with(['educationLevel', 'activeEnrollment.studyClass.mentor.mentorProfile'])->first();
         $unpaidInvoices = $student
             ? Invoice::query()->where('student_id', $student->id)->whereIn('status', ['unpaid', 'pending_verification'])->orderBy('billing_period')->get()
             : collect();
@@ -205,7 +205,8 @@ class DashboardController extends Controller
 
         $evalOpen = Setting::getValue('evaluation_open', '0') === '1';
         $evalYear = (int) Setting::getValue('evaluation_year', (string) $today->year);
-        $mentorId = $student?->activeEnrollment?->studyClass?->mentor_id;
+        $activeClassModel = $student?->activeEnrollment?->studyClass;
+        $mentorId = $activeClassModel?->mentor_id;
         $alreadyEvaluated = ($student && $mentorId)
             ? MentorEvaluation::query()
                 ->where('period_year', $evalYear)
@@ -213,6 +214,55 @@ class DashboardController extends Controller
                 ->where('mentor_id', $mentorId)
                 ->exists()
             : false;
+
+        $scheduleRows = [];
+        if ($activeClassModel) {
+            $specialization = $activeClassModel->mentor?->mentorProfile?->specialization;
+            foreach ($activeClassModel->days ?? [] as $dayLabel) {
+                $scheduleRows[] = [
+                    'subject' => $activeClassModel->name,
+                    'subtitle' => $specialization ?: ('Program Bimbingan '.($student?->educationLevel?->name ?? 'Reguler')),
+                    'day' => $dayLabel,
+                    'time' => $activeClassModel->start_time.' - '.$activeClassModel->end_time.' WIB',
+                    'session_number' => $activeClassModel->session_number,
+                    'mentor_name' => $activeClassModel->mentor->name ?? '-',
+                    'room' => $activeClassModel->room ?: ('Ruang R-0'.$activeClassModel->session_number),
+                    'is_today' => $dayLabel === $todayName,
+                    'is_temporary' => false,
+                ];
+            }
+        }
+
+        if ($student) {
+            $tempSwitches = StudentClassRequest::query()
+                ->with('toClass.mentor.mentorProfile')
+                ->where('student_id', $student->id)
+                ->where('type', 'temporary')
+                ->where('status', 'approved')
+                ->whereDate('temporary_date', '>=', $today)
+                ->orderBy('temporary_date')
+                ->get();
+
+            foreach ($tempSwitches as $tmp) {
+                $toCls = $tmp->toClass;
+                if (! $toCls || ! $tmp->temporary_date) {
+                    continue;
+                }
+                $tmpDate = Carbon::parse($tmp->temporary_date);
+                $tmpDay = $dayMap[$tmpDate->dayOfWeek] ?? '';
+                $scheduleRows[] = [
+                    'subject' => $toCls->name,
+                    'subtitle' => 'Jadwal Pengganti Sementara ('.$tmpDate->format('d M Y').')',
+                    'day' => $tmpDay,
+                    'time' => $toCls->start_time.' - '.$toCls->end_time.' WIB',
+                    'session_number' => $toCls->session_number,
+                    'mentor_name' => $toCls->mentor->name ?? '-',
+                    'room' => $toCls->room ?: ('Ruang R-0'.$toCls->session_number),
+                    'is_today' => $tmpDate->isSameDay($today),
+                    'is_temporary' => true,
+                ];
+            }
+        }
 
         return Inertia::render('dashboard', [
             'roleView' => 'student',
@@ -223,14 +273,16 @@ class DashboardController extends Controller
                 'guardianName' => $student?->guardian_name,
                 'levelName' => $student?->educationLevel?->name,
                 'levelSlug' => $student?->educationLevel?->slug,
-                'activeClass' => $student?->activeEnrollment?->studyClass ? [
-                    'name' => $student->activeEnrollment->studyClass->name,
-                    'days' => $student->activeEnrollment->studyClass->days,
-                    'session_number' => $student->activeEnrollment->studyClass->session_number,
-                    'start_time' => $student->activeEnrollment->studyClass->start_time,
-                    'end_time' => $student->activeEnrollment->studyClass->end_time,
-                    'mentor_name' => $student->activeEnrollment->studyClass->mentor->name ?? '-',
+                'activeClass' => $activeClassModel ? [
+                    'name' => $activeClassModel->name,
+                    'days' => $activeClassModel->days,
+                    'session_number' => $activeClassModel->session_number,
+                    'start_time' => $activeClassModel->start_time,
+                    'end_time' => $activeClassModel->end_time,
+                    'room' => $activeClassModel->room ?: ('Ruang R-0'.$activeClassModel->session_number),
+                    'mentor_name' => $activeClassModel->mentor->name ?? '-',
                 ] : null,
+                'scheduleRows' => $scheduleRows,
                 'unpaidCount' => $unpaidInvoices->where('status', 'unpaid')->count(),
                 'unpaidTotal' => (int) $unpaidInvoices->where('status', 'unpaid')->sum('amount'),
                 'pendingVerificationCount' => $unpaidInvoices->where('status', 'pending_verification')->count(),

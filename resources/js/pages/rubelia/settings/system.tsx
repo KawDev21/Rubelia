@@ -82,10 +82,10 @@ export default function SystemSettings({ settings, levels }: Props) {
             <form onSubmit={submit} className="space-y-6">
                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                     <div>
-                        <h1 className="font-display text-2xl font-bold text-[#0F172A]">
+                        <h1 className="font-display text-[clamp(1.375rem,2.3vw,1.75rem)] font-bold text-[#0F172A]">
                             Pengaturan Sistem & Tarif Rubelia
                         </h1>
-                        <p className="text-sm text-[#475569]">
+                        <p className="mt-1 text-sm text-[#475569]">
                             Atur harga SPP per jenjang, titik koordinat GPS
                             gedung, rekening transfer, WhatsApp Fonnte, dan
                             periode evaluasi.
@@ -94,7 +94,7 @@ export default function SystemSettings({ settings, levels }: Props) {
                     <Button
                         type="submit"
                         disabled={form.processing}
-                        className="h-11 bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                        className="h-11 w-full rounded-xl bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04] sm:w-auto"
                     >
                         <Save className="mr-1.5 size-4" />
                         {form.processing
@@ -103,7 +103,7 @@ export default function SystemSettings({ settings, levels }: Props) {
                     </Button>
                 </div>
 
-                <div className="grid gap-6 lg:grid-cols-2">
+                <div className="grid items-start gap-6 lg:grid-cols-2">
                     <section className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
                         <h2 className="font-display text-lg font-bold text-[#0F172A]">
                             1. Tarif SPP Bulanan & Honor Dasar per Jenjang

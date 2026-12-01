@@ -41,6 +41,7 @@ class StudyClassController extends Controller
                 'session_number' => $c->session_number,
                 'start_time' => $c->start_time,
                 'end_time' => $c->end_time,
+                'room' => $c->room ?? 'Ruang Utama',
                 'quota' => $c->quota,
                 'enrolled_count' => $c->active_enrollments_count,
                 'remaining_quota' => max(0, $c->quota - $c->active_enrollments_count),
@@ -70,6 +71,7 @@ class StudyClassController extends Controller
             'session_number' => ['required', 'integer', 'min:1', 'max:7'],
             'start_time' => ['required', 'date_format:H:i'],
             'end_time' => ['required', 'date_format:H:i'],
+            'room' => ['nullable', 'string', 'max:60'],
             'quota' => ['required', 'integer', 'min:1', 'max:100'],
         ]);
 
@@ -94,6 +96,7 @@ class StudyClassController extends Controller
             'session_number' => ['required', 'integer', 'min:1', 'max:7'],
             'start_time' => ['required', 'date_format:H:i'],
             'end_time' => ['required', 'date_format:H:i'],
+            'room' => ['nullable', 'string', 'max:60'],
             'quota' => ['required', 'integer', 'min:1', 'max:100'],
             'is_active' => ['required', 'boolean'],
         ]);

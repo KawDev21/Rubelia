@@ -1,7 +1,12 @@
 import { Slot } from "@radix-ui/react-slot"
 import type { VariantProps} from "class-variance-authority";
 import { cva } from "class-variance-authority"
-import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react"
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+} from "lucide-react"
 import * as React from "react"
 
 import { Button } from "@/components/ui/button"
@@ -25,9 +30,9 @@ import { cn } from "@/lib/utils"
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
-const SIDEBAR_WIDTH = "16.75rem"
+const SIDEBAR_WIDTH = "16.5rem"
 const SIDEBAR_WIDTH_MOBILE = "18rem"
-const SIDEBAR_WIDTH_ICON = "3.75rem"
+const SIDEBAR_WIDTH_ICON = "4.25rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
 
 type SidebarContext = {
@@ -159,7 +164,7 @@ function Sidebar({
   variant?: "sidebar" | "floating" | "inset"
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+  const { isMobile, state, openMobile, setOpenMobile, toggleSidebar } = useSidebar()
 
   if (collapsible === "none") {
     return (
@@ -217,7 +222,7 @@ function Sidebar({
           "group-data-[collapsible=offcanvas]:w-0",
           "group-data-[side=right]:rotate-180",
           variant === "floating" || variant === "inset"
-            ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(7)))]"
+            ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(8)))]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)"
         )}
       />
@@ -229,15 +234,30 @@ function Sidebar({
             : "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
           // Adjust the padding for floating and inset variants.
           variant === "floating" || variant === "inset"
-            ? "p-3.5 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(7))+2px)]"
+            ? "p-4 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(8))+2px)]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
           className
         )}
         {...props}
       >
+        {variant === "floating" && collapsible === "icon" && (
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label={state === "collapsed" ? "Buka sidebar" : "Ciutkan sidebar"}
+            title={state === "collapsed" ? "Buka sidebar (Ctrl+B)" : "Ciutkan sidebar (Ctrl+B)"}
+            className="absolute top-8 right-[2px] z-40 flex size-7 items-center justify-center rounded-full border border-[#CBD5E1] bg-white text-[#0F172A] shadow-[0_6px_16px_rgba(15,23,42,0.2)] transition-all hover:border-[#E2A829] hover:bg-[#E2A829] active:scale-95"
+          >
+            {state === "collapsed" ? (
+              <ArrowRightIcon className="size-3.5 stroke-[2.5]" />
+            ) : (
+              <ArrowLeftIcon className="size-3.5 stroke-[2.5]" />
+            )}
+          </button>
+        )}
         <div
           data-sidebar="sidebar"
-          className="bg-sidebar flex h-full w-full flex-col group-data-[variant=floating]:rounded-2xl group-data-[variant=floating]:border group-data-[variant=floating]:border-slate-800 group-data-[variant=floating]:shadow-[0_20px_40px_-12px_rgba(15,23,42,0.32)]"
+          className="bg-sidebar flex h-full w-full flex-col overflow-hidden group-data-[variant=floating]:rounded-[1.75rem] group-data-[variant=floating]:border group-data-[variant=floating]:border-slate-800 group-data-[variant=floating]:shadow-[0_20px_44px_-14px_rgba(15,23,42,0.32)]"
         >
           {children}
         </div>
@@ -355,7 +375,7 @@ function SidebarSeparator({
     <Separator
       data-slot="sidebar-separator"
       data-sidebar="separator"
-      className={cn("bg-sidebar-border mx-2 w-auto", className)}
+      className={cn("bg-sidebar-border mx-2 w-auto!", className)}
       {...props}
     />
   )

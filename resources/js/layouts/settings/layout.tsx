@@ -1,77 +1,94 @@
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
+import { ArrowLeft, KeyRound, UserCircle2 } from 'lucide-react';
 import type { PropsWithChildren } from 'react';
-import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { cn, toUrl } from '@/lib/utils';
-import { edit as editAppearance } from '@/routes/appearance';
 import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import type { NavItem } from '@/types';
 
 const sidebarNavItems: NavItem[] = [
     {
-        title: 'Profile',
+        title: 'Profil Akun',
         href: edit(),
-        icon: null,
+        icon: UserCircle2,
     },
     {
-        title: 'Security',
+        title: 'Password & Keamanan',
         href: editSecurity(),
-        icon: null,
-    },
-    {
-        title: 'Appearance',
-        href: editAppearance(),
-        icon: null,
+        icon: KeyRound,
     },
 ];
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
 
-    return (
-        <div className="px-4 py-6">
-            <Heading
-                title="Settings"
-                description="Manage your profile and account settings"
-            />
+    const handleMobileBack = () => {
+        if (typeof window !== 'undefined' && window.history.length > 1) {
+            window.history.back();
+            return;
+        }
+        router.visit('/dashboard');
+    };
 
-            <div className="flex flex-col lg:flex-row lg:space-x-12">
-                <aside className="w-full max-w-xl lg:w-48">
+    return (
+        <div className="space-y-5 sm:space-y-6">
+            {/* Tombol Kembali khusus tampilan HP */}
+            <div className="md:hidden">
+                <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleMobileBack}
+                    className="h-11 gap-2 rounded-xl border-[#CBD5E1] bg-white px-4 text-sm font-semibold text-[#0F172A] shadow-2xs active:scale-[0.98]"
+                >
+                    <ArrowLeft className="size-4 text-[#0F172A]" />
+                    <span>Kembali</span>
+                </Button>
+            </div>
+
+            <div>
+                <h1 className="font-display text-[clamp(1.375rem,2.3vw,1.75rem)] font-bold tracking-tight text-[#0F172A]">
+                    Pengaturan Akun & Keamanan
+                </h1>
+                <p className="mt-1 text-sm text-[#475569]">
+                    Kelola detail biodata profil, foto akun, serta pengaturan
+                    password keamanan Anda.
+                </p>
+            </div>
+
+            <div className="grid items-start gap-5 lg:grid-cols-[240px_1fr] lg:gap-6">
+                <aside className="rounded-2xl border border-[#E2E8F0] bg-white p-2 shadow-[0_12px_28px_-16px_rgba(15,23,42,0.06)] lg:sticky lg:top-24">
                     <nav
-                        className="flex flex-col space-y-1 space-x-0"
-                        aria-label="Settings"
+                        className="grid grid-cols-2 gap-1.5 lg:grid-cols-1"
+                        aria-label="Menu Pengaturan Akun"
                     >
-                        {sidebarNavItems.map((item, index) => (
-                            <Button
-                                key={`${toUrl(item.href)}-${index}`}
-                                size="sm"
-                                variant="ghost"
-                                asChild
-                                className={cn('w-full justify-start', {
-                                    'bg-muted': isCurrentOrParentUrl(item.href),
-                                })}
-                            >
-                                <Link href={item.href}>
-                                    {item.icon && (
-                                        <item.icon className="h-4 w-4" />
+                        {sidebarNavItems.map((item, index) => {
+                            const active = isCurrentOrParentUrl(item.href);
+                            return (
+                                <Link
+                                    key={`${toUrl(item.href)}-${index}`}
+                                    href={item.href}
+                                    className={cn(
+                                        'flex min-h-11 items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-colors sm:text-sm lg:justify-start',
+                                        active
+                                            ? 'bg-[#0F172A] text-[#E2A829]'
+                                            : 'text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A]',
                                     )}
-                                    {item.title}
+                                >
+                                    {item.icon && (
+                                        <item.icon className="size-4 shrink-0" />
+                                    )}
+                                    <span className="truncate">
+                                        {item.title}
+                                    </span>
                                 </Link>
-                            </Button>
-                        ))}
+                            );
+                        })}
                     </nav>
                 </aside>
 
-                <Separator className="my-6 lg:hidden" />
-
-                <div className="flex-1 md:max-w-2xl">
-                    <section className="max-w-xl space-y-12">
-                        {children}
-                    </section>
-                </div>
+                <div className="min-w-0">{children}</div>
             </div>
         </div>
     );

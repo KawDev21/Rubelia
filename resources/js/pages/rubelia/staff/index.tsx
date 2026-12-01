@@ -158,10 +158,10 @@ export default function StaffIndex({
                     </div>
                 )}
 
-                <div className="grid gap-6 lg:grid-cols-[1fr_2fr]">
+                <div className="grid items-start gap-6 lg:grid-cols-[380px_1fr]">
                     <form
                         onSubmit={submitCreate}
-                        className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6"
+                        className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6 lg:sticky lg:top-24"
                     >
                         <h2 className="font-display text-lg font-bold text-[#0F172A]">
                             Tambah Akun Staf / Mentor Baru

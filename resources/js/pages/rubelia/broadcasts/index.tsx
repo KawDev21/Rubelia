@@ -45,7 +45,7 @@ export default function BroadcastsIndex({
                     </p>
                 </div>
 
-                <div className="grid gap-6 lg:grid-cols-[1fr_1.5fr]">
+                <div className="grid items-start gap-6 lg:grid-cols-[400px_1fr]">
                     <form
                         onSubmit={(e) => {
                             e.preventDefault();
@@ -53,7 +53,7 @@ export default function BroadcastsIndex({
                                 onSuccess: () => form.reset('title', 'body'),
                             });
                         }}
-                        className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6"
+                        className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6 lg:sticky lg:top-24"
                     >
                         <h2 className="font-display text-lg font-bold text-[#0F172A]">
                             Kirim Pengumuman Baru

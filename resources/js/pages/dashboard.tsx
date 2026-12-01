@@ -1,12 +1,16 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import {
+    AlertCircle,
     ArrowRight,
-    Award,
     BellRing,
     CalendarCheck,
     CheckCircle2,
     ClipboardCheck,
     Clock,
+    DoorOpen,
+    FileClock,
+    GraduationCap,
+    HeartPulse,
     MapPin,
     MessageSquareText,
     UserPlus,
@@ -22,6 +26,18 @@ type BroadcastItem = {
     title: string;
     body: string;
     created_at: string;
+};
+
+type StudentScheduleRow = {
+    subject: string;
+    subtitle: string;
+    day: string;
+    time: string;
+    session_number: number;
+    mentor_name: string;
+    room: string;
+    is_today: boolean;
+    is_temporary: boolean;
 };
 
 type DashboardProps = {
@@ -88,8 +104,10 @@ type DashboardProps = {
             session_number: number;
             start_time: string;
             end_time: string;
+            room?: string;
             mentor_name: string;
         } | null;
+        scheduleRows?: StudentScheduleRow[];
         unpaidCount: number;
         unpaidTotal: number;
         pendingVerificationCount: number;
@@ -111,6 +129,15 @@ type DashboardProps = {
     };
 };
 
+function mentorInitials(name: string): string {
+    return name
+        .split(' ')
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() ?? '')
+        .join('');
+}
+
 export default function Dashboard({
     roleView,
     todayLabel,
@@ -121,13 +148,620 @@ export default function Dashboard({
 }: DashboardProps) {
     const { auth } = usePage<{ auth: Auth }>().props;
 
+    if (roleView === 'student' && studentStats) {
+        const totalSessions =
+            studentStats.attendance.hadir +
+            studentStats.attendance.sakit +
+            studentStats.attendance.izin +
+            studentStats.attendance.alpha;
+
+        const hadirRate =
+            totalSessions > 0
+                ? `${Math.round((studentStats.attendance.hadir / totalSessions) * 100)}%`
+                : 'Siap mulai';
+
+        const scheduleRows = studentStats.scheduleRows ?? [];
+
+        const attendanceCards = [
+            {
+                key: 'hadir',
+                label: 'Hadir',
+                count: studentStats.attendance.hadir,
+                caption:
+                    totalSessions > 0
+                        ? `${hadirRate} kehadiran`
+                        : 'Pertemuan diikuti',
+                icon: CheckCircle2,
+                iconBox: 'bg-[#ECFDF5] text-[#047857] border-emerald-200/80',
+                accentBar: 'bg-[#047857]',
+                valueColor: 'text-[#0F172A]',
+            },
+            {
+                key: 'sakit',
+                label: 'Sakit',
+                count: studentStats.attendance.sakit,
+                caption: 'Keterangan kesehatan',
+                icon: HeartPulse,
+                iconBox: 'bg-[#F1F5F9] text-[#334155] border-[#CBD5E1]',
+                accentBar: 'bg-[#475569]',
+                valueColor: 'text-[#0F172A]',
+            },
+            {
+                key: 'izin',
+                label: 'Izin',
+                count: studentStats.attendance.izin,
+                caption: 'Konfirmasi wali murid',
+                icon: FileClock,
+                iconBox: 'bg-[#FFFBEB] text-[#B45309] border-amber-200/80',
+                accentBar: 'bg-[#D97706]',
+                valueColor: 'text-[#0F172A]',
+            },
+            {
+                key: 'alpha',
+                label: 'Alpha',
+                count: studentStats.attendance.alpha,
+                caption: 'Tanpa keterangan',
+                icon: AlertCircle,
+                iconBox: 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]',
+                accentBar: 'bg-[#BE123C]',
+                valueColor:
+                    studentStats.attendance.alpha > 0
+                        ? 'text-[#BE123C]'
+                        : 'text-[#0F172A]',
+            },
+        ] as const;
+
+        return (
+            <>
+                <Head title="Beranda Murid — Rubelia" />
+
+                <div className="space-y-6">
+                    {/* 1. HERO WELCOME BANNER (Hi-Fi Asymmetric Split — Zero Text/Visual Overlap) */}
+                    <section className="overflow-hidden rounded-3xl border border-[#1E293B] bg-[#0F172A] shadow-[0_20px_40px_-15px_rgba(15,23,42,0.16)]">
+                        <div className="grid items-stretch lg:grid-cols-[1.35fr_1fr]">
+                            <div className="flex flex-col justify-between gap-5 p-6 sm:p-8">
+                                <div className="space-y-3">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className="rounded-lg bg-[#E2A829] px-2.5 py-1 font-mono text-xs font-bold text-[#0F172A]">
+                                            ID {studentStats.studentCode ?? '-'}
+                                        </span>
+                                        {studentStats.levelName && (
+                                            <span
+                                                className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${levelBadgeClass(studentStats.levelSlug)}`}
+                                            >
+                                                Jenjang {studentStats.levelName}
+                                            </span>
+                                        )}
+                                        <span className="font-mono text-xs text-slate-400">
+                                            {todayLabel}
+                                        </span>
+                                    </div>
+
+                                    <div className="pt-1">
+                                        <p className="text-sm font-medium text-slate-300 sm:text-base">
+                                            Selamat Datang,
+                                        </p>
+                                        <h1 className="mt-1 font-display text-[clamp(1.625rem,3vw,2.35rem)] leading-[1.12] font-bold tracking-tight text-white">
+                                            {auth.user.name}
+                                        </h1>
+                                    </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-800/90 pt-4">
+                                    {studentStats.unpaidCount > 0 ? (
+                                        <Link
+                                            href="/student/invoices"
+                                            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#E2A829] px-3.5 py-2 text-xs font-bold text-[#0F172A] transition-colors hover:bg-[#CA8A04]"
+                                        >
+                                            <Wallet className="size-3.5 shrink-0" />
+                                            <span>
+                                                {studentStats.unpaidCount}{' '}
+                                                Tagihan SPP (
+                                                <span className="font-mono">
+                                                    {formatRupiah(
+                                                        studentStats.unpaidTotal,
+                                                    )}
+                                                </span>
+                                                )
+                                            </span>
+                                            <ArrowRight className="size-3.5" />
+                                        </Link>
+                                    ) : (
+                                        <Link
+                                            href="/student/invoices"
+                                            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20"
+                                        >
+                                            <CheckCircle2 className="size-3.5 shrink-0" />
+                                            <span>SPP Terkini Lunas</span>
+                                        </Link>
+                                    )}
+
+                                    {studentStats.canEvaluateMentor && (
+                                        <Link
+                                            href="/evaluations"
+                                            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#FECDD3]/30 bg-[#FFF1F2]/10 px-3.5 py-2 text-xs font-semibold text-[#FECDD3] transition-colors hover:bg-[#FFF1F2]/20"
+                                        >
+                                            <MessageSquareText className="size-3.5 shrink-0" />
+                                            <span>
+                                                Isi Ulasan Mentor{' '}
+                                                {studentStats.evaluationYear}
+                                            </span>
+                                        </Link>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Dedicated Right Architectural Visual Zone (Rubelia Study Hall Illustration) */}
+                            <div className="relative hidden flex-col justify-between overflow-hidden border-l border-slate-800/80 bg-[#1E293B] p-6 md:flex lg:p-7">
+                                <svg
+                                    aria-hidden="true"
+                                    viewBox="0 0 420 220"
+                                    className="h-36 w-full rounded-2xl border border-slate-700/70 bg-[#0F172A]"
+                                >
+                                    <rect
+                                        x="0"
+                                        y="0"
+                                        width="420"
+                                        height="220"
+                                        fill="#0F172A"
+                                    />
+                                    <rect
+                                        x="0"
+                                        y="176"
+                                        width="420"
+                                        height="44"
+                                        fill="#1E293B"
+                                    />
+                                    {/* Rubelia Building Facade */}
+                                    <rect
+                                        x="44"
+                                        y="36"
+                                        width="228"
+                                        height="140"
+                                        rx="10"
+                                        fill="#F8FAFC"
+                                    />
+                                    <rect
+                                        x="38"
+                                        y="28"
+                                        width="240"
+                                        height="18"
+                                        rx="5"
+                                        fill="#E2A829"
+                                    />
+                                    {/* Signboard */}
+                                    <rect
+                                        x="64"
+                                        y="56"
+                                        width="116"
+                                        height="32"
+                                        rx="6"
+                                        fill="#FEF9C3"
+                                        stroke="#E2A829"
+                                        strokeWidth="2"
+                                    />
+                                    <rect
+                                        x="74"
+                                        y="65"
+                                        width="64"
+                                        height="6"
+                                        rx="3"
+                                        fill="#0F172A"
+                                    />
+                                    <rect
+                                        x="74"
+                                        y="75"
+                                        width="90"
+                                        height="4"
+                                        rx="2"
+                                        fill="#64748B"
+                                    />
+                                    {/* Classroom Windows & Entrance */}
+                                    <rect
+                                        x="64"
+                                        y="102"
+                                        width="52"
+                                        height="44"
+                                        rx="6"
+                                        fill="#E2E8F0"
+                                    />
+                                    <rect
+                                        x="128"
+                                        y="102"
+                                        width="52"
+                                        height="44"
+                                        rx="6"
+                                        fill="#FFF1F2"
+                                    />
+                                    <rect
+                                        x="200"
+                                        y="84"
+                                        width="52"
+                                        height="92"
+                                        rx="6"
+                                        fill="#0F172A"
+                                    />
+                                    <rect
+                                        x="208"
+                                        y="92"
+                                        width="36"
+                                        height="76"
+                                        rx="4"
+                                        fill="#334155"
+                                    />
+                                    <circle
+                                        cx="238"
+                                        cy="132"
+                                        r="3"
+                                        fill="#E2A829"
+                                    />
+                                    {/* Courtyard Accent */}
+                                    <rect
+                                        x="294"
+                                        y="66"
+                                        width="88"
+                                        height="110"
+                                        rx="10"
+                                        fill="#1E293B"
+                                        stroke="#334155"
+                                        strokeWidth="2"
+                                    />
+                                    <circle
+                                        cx="338"
+                                        cy="104"
+                                        r="20"
+                                        fill="#E2A829"
+                                        fillOpacity="0.2"
+                                    />
+                                    <circle
+                                        cx="338"
+                                        cy="104"
+                                        r="9"
+                                        fill="#E2A829"
+                                    />
+                                    <rect
+                                        x="312"
+                                        y="138"
+                                        width="52"
+                                        height="6"
+                                        rx="3"
+                                        fill="#94A3B8"
+                                    />
+                                    <rect
+                                        x="320"
+                                        y="150"
+                                        width="36"
+                                        height="5"
+                                        rx="2.5"
+                                        fill="#64748B"
+                                    />
+                                </svg>
+
+                                <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-slate-700/70 bg-[#0F172A]/80 px-3.5 py-2.5">
+                                    <div className="flex min-w-0 items-center gap-2.5">
+                                        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#E2A829]/15 text-[#E2A829]">
+                                            <GraduationCap className="size-4" />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <p className="truncate text-xs font-semibold text-white">
+                                                {studentStats.activeClass
+                                                    ?.name ??
+                                                    'Bimbingan Belajar Rubelia'}
+                                            </p>
+                                            <p className="truncate text-[11px] text-slate-400">
+                                                Wali:{' '}
+                                                {studentStats.guardianName ??
+                                                    '-'}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    {studentStats.activeClass?.room && (
+                                        <span className="shrink-0 rounded-md bg-[#FEF9C3] px-2 py-0.5 font-mono text-[11px] font-bold text-[#0F172A]">
+                                            {studentStats.activeClass.room}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    {broadcasts.length > 0 && (
+                        <section className="rounded-2xl border border-[#FECDD3] bg-[#FFF1F2] p-4 sm:p-5">
+                            <div className="flex items-center gap-2 text-xs font-bold tracking-wide text-[#BE123C] uppercase">
+                                <BellRing className="size-4 shrink-0" />
+                                <span>Pengumuman Rubelia Terbaru</span>
+                            </div>
+                            <div className="mt-3 grid gap-3 md:grid-cols-2">
+                                {broadcasts.map((b) => (
+                                    <div
+                                        key={b.id}
+                                        className="rounded-xl border border-[#FECDD3]/80 bg-white p-4"
+                                    >
+                                        <p className="font-semibold text-[#0F172A]">
+                                            {b.title}
+                                        </p>
+                                        <p className="mt-1 text-sm leading-relaxed text-[#475569]">
+                                            {b.body}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                        </section>
+                    )}
+
+                    {/* 2. EMPAT KARTU KEHADIRAN (Hadir, Sakit, Izin, Alpha — Sesuai Lo-Fi) */}
+                    <section aria-label="Ringkasan Kehadiran Murid">
+                        <div className="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-4">
+                            {attendanceCards.map((card) => (
+                                <Link
+                                    key={card.key}
+                                    href="/attendance"
+                                    className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_14px_30px_-14px_rgba(15,23,42,0.06)] transition-transform duration-200 hover:-translate-y-0.5 hover:border-[#CBD5E1] sm:rounded-3xl sm:p-6"
+                                >
+                                    <span
+                                        className={`absolute inset-x-0 top-0 h-1 ${card.accentBar}`}
+                                    />
+
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="font-display text-base font-bold text-[#0F172A] sm:text-lg">
+                                            {card.label}
+                                        </span>
+                                        <div
+                                            className={`flex size-9 shrink-0 items-center justify-center rounded-xl border ${card.iconBox}`}
+                                        >
+                                            <card.icon className="size-4" />
+                                        </div>
+                                    </div>
+
+                                    <div className="mt-5">
+                                        <p
+                                            className={`font-mono text-3xl leading-none font-bold tabular-nums sm:text-4xl ${card.valueColor}`}
+                                        >
+                                            {card.count}
+                                        </p>
+                                        <p className="mt-2 text-xs font-medium text-[#64748B] group-hover:text-[#334155]">
+                                            {card.caption}
+                                        </p>
+                                    </div>
+                                </Link>
+                            ))}
+                        </div>
+                    </section>
+
+                    {/* 3. TABEL JADWAL PEMBELAJARAN (NO | PEMBELAJARAN | WAKTU | MENTOR | RUANG — Sesuai Lo-Fi) */}
+                    <section className="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-[0_16px_32px_-14px_rgba(15,23,42,0.05)] sm:rounded-3xl">
+                        <div className="flex flex-col justify-between gap-3 border-b border-[#F1F5F9] px-5 py-4 sm:flex-row sm:items-center sm:px-7 sm:py-5">
+                            <div>
+                                <h2 className="font-display text-lg font-bold text-[#0F172A] sm:text-xl">
+                                    Jadwal Pembelajaran
+                                </h2>
+                                <p className="mt-0.5 text-xs text-[#64748B]">
+                                    Daftar sesi bimbingan tatap muka mingguan di
+                                    gedung Rubelia
+                                </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-9 rounded-xl text-xs font-semibold"
+                                >
+                                    <Link href="/grades">Lihat Nilai</Link>
+                                </Button>
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-9 rounded-xl text-xs font-semibold"
+                                >
+                                    <Link href="/schedule-requests">
+                                        Pindah Jadwal
+                                    </Link>
+                                </Button>
+                            </div>
+                        </div>
+
+                        {scheduleRows.length === 0 ? (
+                            <div className="px-6 py-12 text-center">
+                                <div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#F1F5F9] text-[#475569]">
+                                    <CalendarCheck className="size-6" />
+                                </div>
+                                <p className="mt-3 font-display text-base font-bold text-[#0F172A]">
+                                    Jadwal Kelas Belum Terdaftar
+                                </p>
+                                <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[#64748B]">
+                                    Silakan hubungi Admin Rubelia untuk
+                                    penempatan jadwal sesi dan ruang belajar
+                                    Anda.
+                                </p>
+                            </div>
+                        ) : (
+                            <>
+                                {/* Mobile Collapse Cards (< 768px) */}
+                                <div className="divide-y divide-[#F1F5F9] md:hidden">
+                                    {scheduleRows.map((row, idx) => (
+                                        <div
+                                            key={`${row.day}-${idx}`}
+                                            className={`space-y-2.5 p-4 ${
+                                                row.is_today
+                                                    ? 'bg-[#FEF9C3]/35'
+                                                    : 'bg-white'
+                                            }`}
+                                        >
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="font-mono text-xs font-bold text-[#64748B]">
+                                                    #
+                                                    {String(idx + 1).padStart(
+                                                        2,
+                                                        '0',
+                                                    )}
+                                                </span>
+                                                <div className="flex items-center gap-1.5">
+                                                    {row.is_today && (
+                                                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF9C3] px-2.5 py-0.5 text-[11px] font-bold text-[#713F12]">
+                                                            <span className="size-1.5 animate-pulse rounded-full bg-[#CA8A04]" />
+                                                            Hari Ini
+                                                        </span>
+                                                    )}
+                                                    <span className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-0.5 font-mono text-xs font-semibold text-[#0F172A]">
+                                                        <DoorOpen className="size-3 text-[#CA8A04]" />
+                                                        {row.room}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <div>
+                                                <p className="font-display text-base font-bold text-[#0F172A]">
+                                                    {row.subject}
+                                                </p>
+                                                <p className="text-xs text-[#64748B]">
+                                                    {row.subtitle}
+                                                </p>
+                                            </div>
+
+                                            <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#F8FAFC] p-3 text-xs">
+                                                <div>
+                                                    <p className="text-[11px] text-[#64748B]">
+                                                        Waktu
+                                                    </p>
+                                                    <p className="mt-0.5 font-semibold text-[#0F172A]">
+                                                        {row.day}
+                                                    </p>
+                                                    <p className="font-mono text-[11px] text-[#475569]">
+                                                        {row.time}
+                                                    </p>
+                                                </div>
+                                                <div>
+                                                    <p className="text-[11px] text-[#64748B]">
+                                                        Mentor
+                                                    </p>
+                                                    <p className="mt-0.5 font-semibold text-[#0F172A]">
+                                                        {row.mentor_name}
+                                                    </p>
+                                                    <p className="font-mono text-[11px] text-[#475569]">
+                                                        Sesi{' '}
+                                                        {row.session_number}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                {/* Desktop & Tablet Hi-Fi Table (>= 768px) */}
+                                <div className="hidden overflow-x-auto md:block">
+                                    <table className="w-full text-left text-sm">
+                                        <thead>
+                                            <tr className="border-b border-[#E2E8F0] bg-[#F1F5F9]/85 text-xs font-bold tracking-wider text-[#334155] uppercase">
+                                                <th className="w-16 px-6 py-4">
+                                                    No
+                                                </th>
+                                                <th className="px-4 py-4">
+                                                    Pembelajaran
+                                                </th>
+                                                <th className="px-4 py-4">
+                                                    Waktu
+                                                </th>
+                                                <th className="px-4 py-4">
+                                                    Mentor
+                                                </th>
+                                                <th className="px-6 py-4 text-right">
+                                                    Ruang
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-[#F1F5F9]">
+                                            {scheduleRows.map((row, idx) => (
+                                                <tr
+                                                    key={`${row.day}-${idx}`}
+                                                    className={`transition-colors ${
+                                                        row.is_today
+                                                            ? 'bg-[#FEF9C3]/35 hover:bg-[#FEF9C3]/55'
+                                                            : 'hover:bg-[#F8FAFC]'
+                                                    }`}
+                                                >
+                                                    <td className="px-6 py-4 font-mono text-xs font-bold text-[#64748B]">
+                                                        {String(
+                                                            idx + 1,
+                                                        ).padStart(2, '0')}
+                                                    </td>
+                                                    <td className="px-4 py-4">
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <span className="font-semibold text-[#0F172A]">
+                                                                {row.subject}
+                                                            </span>
+                                                            {row.is_today && (
+                                                                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF9C3] px-2.5 py-0.5 text-[11px] font-bold text-[#713F12]">
+                                                                    <span className="size-1.5 animate-pulse rounded-full bg-[#CA8A04]" />
+                                                                    Hari Ini
+                                                                </span>
+                                                            )}
+                                                            {row.is_temporary && (
+                                                                <span className="rounded-md bg-[#FFF1F2] px-2 py-0.5 text-[11px] font-semibold text-[#BE123C]">
+                                                                    Pengganti
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <p className="mt-0.5 text-xs text-[#64748B]">
+                                                            {row.subtitle}
+                                                        </p>
+                                                    </td>
+                                                    <td className="px-4 py-4">
+                                                        <p className="font-semibold text-[#0F172A]">
+                                                            {row.day}{' '}
+                                                            <span className="font-mono text-xs font-normal text-[#64748B]">
+                                                                (Sesi{' '}
+                                                                {
+                                                                    row.session_number
+                                                                }
+                                                                )
+                                                            </span>
+                                                        </p>
+                                                        <p className="mt-0.5 font-mono text-xs text-[#475569]">
+                                                            {row.time}
+                                                        </p>
+                                                    </td>
+                                                    <td className="px-4 py-4">
+                                                        <div className="inline-flex items-center gap-2.5">
+                                                            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#0F172A] font-mono text-xs font-bold text-[#E2A829]">
+                                                                {mentorInitials(
+                                                                    row.mentor_name,
+                                                                )}
+                                                            </span>
+                                                            <span className="font-medium text-[#0F172A]">
+                                                                {
+                                                                    row.mentor_name
+                                                                }
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-6 py-4 text-right">
+                                                        <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 font-mono text-xs font-semibold text-[#0F172A]">
+                                                            <DoorOpen className="size-3.5 text-[#CA8A04]" />
+                                                            {row.room}
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </>
+                        )}
+                    </section>
+                </div>
+            </>
+        );
+    }
+
     return (
         <>
             <Head title="Dashboard Rubelia" />
 
             <div className="space-y-6">
-                <section className="flex flex-col justify-between gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:flex-row sm:items-center sm:p-6">
-                    <div>
+                <section className="flex flex-col justify-between gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6 lg:flex-row lg:items-center">
+                    <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                             <span className="rounded-md bg-[#0F172A] px-2.5 py-0.5 font-mono text-xs font-semibold text-[#E2A829]">
                                 {roleLabel(auth.user.role)}
@@ -136,29 +770,33 @@ export default function Dashboard({
                                 {todayLabel}
                             </span>
                         </div>
-                        <h1 className="mt-2 font-display text-2xl font-bold text-[#0F172A] sm:text-3xl">
+                        <h1 className="font-display text-[clamp(1.375rem,2.4vw,1.875rem)] leading-tight font-bold text-[#0F172A]">
                             Selamat datang, {auth.user.name}
                         </h1>
-                        <p className="mt-0.5 text-sm text-[#475569]">
+                        <p className="truncate text-sm text-[#475569]">
                             Login sebagai{' '}
-                            <span className="font-mono text-[#0F172A]">
+                            <span className="font-mono font-medium text-[#0F172A]">
                                 {auth.user.email}
                             </span>
                         </p>
                     </div>
 
                     {(roleView === 'master' || roleView === 'admin') && (
-                        <div className="flex flex-wrap gap-2.5">
+                        <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap">
                             <Button
                                 asChild
-                                className="h-11 bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                                className="h-11 w-full rounded-xl bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04] sm:w-auto"
                             >
                                 <Link href="/students">
                                     <UserPlus className="mr-1.5 size-4" />
                                     Daftar Murid Baru
                                 </Link>
                             </Button>
-                            <Button asChild variant="outline" className="h-11">
+                            <Button
+                                asChild
+                                variant="outline"
+                                className="h-11 w-full rounded-xl sm:w-auto"
+                            >
                                 <Link href="/finance">
                                     <Wallet className="mr-1.5 size-4" />
                                     Verifikasi SPP
@@ -170,23 +808,11 @@ export default function Dashboard({
                     {roleView === 'mentor' && (
                         <Button
                             asChild
-                            className="h-11 bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                            className="h-11 w-full rounded-xl bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04] sm:w-auto"
                         >
                             <Link href="/attendance">
                                 <MapPin className="mr-1.5 size-4" />
                                 Absen GPS Sesi Sekarang
-                            </Link>
-                        </Button>
-                    )}
-
-                    {roleView === 'student' && (
-                        <Button
-                            asChild
-                            className="h-11 bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
-                        >
-                            <Link href="/student/invoices">
-                                <Wallet className="mr-1.5 size-4" />
-                                Cek & Bayar Tagihan SPP
                             </Link>
                         </Button>
                     )}
@@ -195,19 +821,19 @@ export default function Dashboard({
                 {broadcasts.length > 0 && (
                     <section className="rounded-2xl border border-[#FECDD3] bg-[#FFF1F2] p-4 sm:p-5">
                         <div className="flex items-center gap-2 text-xs font-bold tracking-wide text-[#BE123C] uppercase">
-                            <BellRing className="size-4" />
+                            <BellRing className="size-4 shrink-0" />
                             <span>Pengumuman Rubelia Terbaru</span>
                         </div>
                         <div className="mt-3 grid gap-3 md:grid-cols-2">
                             {broadcasts.map((b) => (
                                 <div
                                     key={b.id}
-                                    className="rounded-xl border border-[#FECDD3]/70 bg-white p-3.5"
+                                    className="rounded-xl border border-[#FECDD3]/80 bg-white p-4"
                                 >
                                     <p className="font-semibold text-[#0F172A]">
                                         {b.title}
                                     </p>
-                                    <p className="mt-1 text-sm text-[#475569]">
+                                    <p className="mt-1 text-sm leading-relaxed text-[#475569]">
                                         {b.body}
                                     </p>
                                 </div>
@@ -218,9 +844,9 @@ export default function Dashboard({
 
                 {staffStats && (
                     <>
-                        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                             <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
-                                <div className="flex items-center justify-between text-xs font-semibold text-[#64748B]">
+                                <div className="flex items-center justify-between text-xs font-semibold tracking-wide text-[#64748B]">
                                     <span>TOTAL MURID AKTIF</span>
                                     <Users className="size-4 text-[#0F172A]" />
                                 </div>
@@ -234,7 +860,7 @@ export default function Dashboard({
                             </div>
 
                             <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
-                                <div className="flex items-center justify-between text-xs font-semibold text-[#64748B]">
+                                <div className="flex items-center justify-between text-xs font-semibold tracking-wide text-[#64748B]">
                                     <span>VERIFIKASI PEMBAYARAN</span>
                                     <Wallet className="size-4 text-[#CA8A04]" />
                                 </div>
@@ -248,7 +874,7 @@ export default function Dashboard({
                             </div>
 
                             <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
-                                <div className="flex items-center justify-between text-xs font-semibold text-[#64748B]">
+                                <div className="flex items-center justify-between text-xs font-semibold tracking-wide text-[#64748B]">
                                     <span>PENGAJUAN JADWAL</span>
                                     <Clock className="size-4 text-[#BE123C]" />
                                 </div>
@@ -260,8 +886,8 @@ export default function Dashboard({
                                 </p>
                             </div>
 
-                            <div className="rounded-2xl border border-[#E2E8F0] bg-[#0F172A] p-5 text-white">
-                                <div className="flex items-center justify-between text-xs font-semibold text-slate-300">
+                            <div className="rounded-2xl border border-[#0F172A] bg-[#0F172A] p-5 text-white">
+                                <div className="flex items-center justify-between text-xs font-semibold tracking-wide text-slate-300">
                                     <span>KAS MASUK BULAN INI</span>
                                     <span className="rounded bg-[#E2A829] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#0F172A]">
                                         AKTIF
@@ -277,9 +903,9 @@ export default function Dashboard({
                             </div>
                         </section>
 
-                        <section className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+                        <section className="grid items-start gap-6 lg:grid-cols-[1.65fr_1fr]">
                             <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
-                                <div className="mb-4 flex items-center justify-between">
+                                <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                                     <div>
                                         <h2 className="font-display text-lg font-bold text-[#0F172A]">
                                             Jadwal Sesi Kelas Hari Ini
@@ -307,9 +933,9 @@ export default function Dashboard({
                                         {staffStats.todayClasses.map((cls) => (
                                             <div
                                                 key={cls.id}
-                                                className="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center"
+                                                className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
                                             >
-                                                <div className="space-y-1">
+                                                <div className="min-w-0 space-y-1">
                                                     <div className="flex flex-wrap items-center gap-2">
                                                         <span
                                                             className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${levelBadgeClass(cls.level_slug)}`}
@@ -320,25 +946,25 @@ export default function Dashboard({
                                                             {cls.name}
                                                         </span>
                                                     </div>
-                                                    <p className="text-xs text-[#475569]">
+                                                    <p className="text-xs leading-relaxed text-[#475569]">
                                                         Sesi{' '}
                                                         {cls.session_number} (
                                                         <span className="font-mono">
                                                             {cls.start_time}-
                                                             {cls.end_time}
                                                         </span>
-                                                        ) | Mentor:{' '}
+                                                        ) • Mentor:{' '}
                                                         <strong>
                                                             {cls.mentor_name}
                                                         </strong>{' '}
-                                                        | Kuota:{' '}
+                                                        • Kuota:{' '}
                                                         <span className="font-mono">
                                                             {cls.students_count}
                                                             /{cls.quota}
                                                         </span>
                                                     </p>
                                                 </div>
-                                                <div className="flex items-center gap-2">
+                                                <div className="shrink-0">
                                                     {cls.checked_in ? (
                                                         <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF5] px-3 py-1 text-xs font-semibold text-[#047857]">
                                                             <CheckCircle2 className="size-3.5" />
@@ -365,7 +991,7 @@ export default function Dashboard({
                                 <h2 className="font-display text-lg font-bold text-[#0F172A]">
                                     Sebaran Murid per Jenjang
                                 </h2>
-                                <p className="mb-4 text-xs text-[#64748B]">
+                                <p className="mt-0.5 mb-4 text-xs leading-relaxed text-[#64748B]">
                                     Tarif SPP bulanan ditagih otomatis setiap
                                     tanggal 28 (Sabtu 27 bila Minggu)
                                 </p>
@@ -373,7 +999,7 @@ export default function Dashboard({
                                     {staffStats.levels.map((lvl) => (
                                         <div
                                             key={lvl.id}
-                                            className="flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5"
+                                            className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5"
                                         >
                                             <div>
                                                 <span
@@ -381,7 +1007,7 @@ export default function Dashboard({
                                                 >
                                                     {lvl.name}
                                                 </span>
-                                                <p className="mt-1 font-mono text-xs text-[#475569]">
+                                                <p className="mt-1.5 font-mono text-xs text-[#475569]">
                                                     SPP:{' '}
                                                     {formatRupiah(
                                                         lvl.monthly_fee,
@@ -406,12 +1032,12 @@ export default function Dashboard({
                 )}
 
                 {mentorStats && (
-                    <section className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+                    <section className="grid items-start gap-6 lg:grid-cols-[1.65fr_1fr]">
                         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
                             <h2 className="font-display text-lg font-bold text-[#0F172A]">
                                 Sesi Mengajar Anda Hari Ini
                             </h2>
-                            <p className="mb-4 text-xs text-[#64748B]">
+                            <p className="mt-0.5 mb-4 text-xs text-[#64748B]">
                                 Pastikan Anda berada di area gedung Rubelia saat
                                 melakukan check-in GPS setiap sesi
                             </p>
@@ -428,8 +1054,8 @@ export default function Dashboard({
                                             key={cls.id}
                                             className="flex flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] p-4 sm:flex-row sm:items-center"
                                         >
-                                            <div>
-                                                <div className="flex items-center gap-2">
+                                            <div className="min-w-0 space-y-1">
+                                                <div className="flex flex-wrap items-center gap-2">
                                                     <span className="rounded bg-[#0F172A] px-2 py-0.5 font-mono text-xs font-semibold text-[#E2A829]">
                                                         Sesi{' '}
                                                         {cls.session_number}
@@ -443,24 +1069,24 @@ export default function Dashboard({
                                                         </span>
                                                     )}
                                                 </div>
-                                                <p className="mt-1 text-xs text-[#475569]">
+                                                <p className="text-xs text-[#475569]">
                                                     Jam{' '}
                                                     <span className="font-mono">
                                                         {cls.start_time} -{' '}
                                                         {cls.end_time}
                                                     </span>{' '}
-                                                    | {cls.students_count} murid
+                                                    • {cls.students_count} murid
                                                     terdaftar
                                                 </p>
                                             </div>
                                             <Button
                                                 asChild
                                                 size="sm"
-                                                className={
+                                                className={`h-11 w-full rounded-xl sm:w-auto ${
                                                     cls.checked_in
-                                                        ? 'h-10 bg-[#ECFDF5] text-[#047857] hover:bg-[#D1FAE5]'
-                                                        : 'h-10 bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]'
-                                                }
+                                                        ? 'bg-[#ECFDF5] font-semibold text-[#047857] hover:bg-[#D1FAE5]'
+                                                        : 'bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]'
+                                                }`}
                                             >
                                                 <Link
                                                     href={`/attendance?class_id=${cls.id}`}
@@ -478,8 +1104,8 @@ export default function Dashboard({
                         </div>
 
                         <div className="space-y-4">
-                            <div className="rounded-2xl border border-[#E2E8F0] bg-[#0F172A] p-5 text-white">
-                                <p className="text-xs font-semibold text-slate-300 uppercase">
+                            <div className="rounded-2xl border border-[#0F172A] bg-[#0F172A] p-5 text-white">
+                                <p className="text-xs font-semibold tracking-wide text-slate-300 uppercase">
                                     ESTIMASI FEE MENGAJAR BULAN INI
                                 </p>
                                 <p className="mt-2 font-mono text-2xl font-bold text-[#E2A829]">
@@ -495,7 +1121,7 @@ export default function Dashboard({
                             </div>
 
                             <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
-                                <p className="text-xs font-semibold text-[#64748B] uppercase">
+                                <p className="text-xs font-semibold tracking-wide text-[#64748B] uppercase">
                                     CATATAN KETEPATAN WAKTU BULAN INI
                                 </p>
                                 <p className="mt-2 font-mono text-2xl font-bold text-[#0F172A]">
@@ -506,265 +1132,11 @@ export default function Dashboard({
                                     <Button
                                         asChild
                                         variant="outline"
-                                        className="h-10 w-full"
+                                        className="h-11 w-full rounded-xl"
                                     >
                                         <Link href="/schedule-requests">
                                             Ajukan Izin / Ganti Jadwal
                                         </Link>
-                                    </Button>
-                                </div>
-                            </div>
-                        </div>
-                    </section>
-                )}
-
-                {studentStats && (
-                    <section className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-                        <div className="space-y-6">
-                            {studentStats.canEvaluateMentor && (
-                                <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E2A829] bg-[#FEF9C3] p-4 sm:flex-row sm:items-center">
-                                    <div>
-                                        <p className="font-display text-base font-bold text-[#0F172A]">
-                                            Penilaian Akhir Tahun Mentor (
-                                            {studentStats.evaluationYear})
-                                            Dibuka
-                                        </p>
-                                        <p className="text-xs text-[#713F12]">
-                                            Berikan ulasan jujur mengenai cara
-                                            mengajar mentor di kelas Anda. Hanya
-                                            Owner & Admin yang dapat membaca
-                                            ulasan ini.
-                                        </p>
-                                    </div>
-                                    <Button
-                                        asChild
-                                        className="h-10 shrink-0 bg-[#0F172A] text-white hover:bg-[#1E293B]"
-                                    >
-                                        <Link href="/evaluations">
-                                            <MessageSquareText className="mr-1.5 size-4" />
-                                            Isi Ulasan Mentor
-                                        </Link>
-                                    </Button>
-                                </div>
-                            )}
-
-                            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <div>
-                                        <span
-                                            className={`inline-block rounded-md border px-2.5 py-0.5 text-xs font-semibold ${levelBadgeClass(studentStats.levelSlug)}`}
-                                        >
-                                            Jenjang{' '}
-                                            {studentStats.levelName ?? '-'}
-                                        </span>
-                                        <h2 className="mt-2 font-display text-lg font-bold text-[#0F172A]">
-                                            Informasi Kelas Aktif
-                                        </h2>
-                                    </div>
-                                    <span className="rounded-lg bg-[#F1F5F9] px-3 py-1 font-mono text-xs font-semibold text-[#0F172A]">
-                                        ID: {studentStats.studentCode}
-                                    </span>
-                                </div>
-
-                                {studentStats.activeClass ? (
-                                    <div className="mt-4 grid gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:grid-cols-2">
-                                        <div>
-                                            <p className="text-xs text-[#64748B]">
-                                                Nama Kelas & Sesi
-                                            </p>
-                                            <p className="font-semibold text-[#0F172A]">
-                                                {studentStats.activeClass.name}{' '}
-                                                (Sesi{' '}
-                                                {
-                                                    studentStats.activeClass
-                                                        .session_number
-                                                }
-                                                )
-                                            </p>
-                                        </div>
-                                        <div>
-                                            <p className="text-xs text-[#64748B]">
-                                                Hari & Jam Belajar
-                                            </p>
-                                            <p className="font-mono text-sm font-semibold text-[#0F172A]">
-                                                {studentStats.activeClass.days.join(
-                                                    ', ',
-                                                )}{' '}
-                                                |{' '}
-                                                {
-                                                    studentStats.activeClass
-                                                        .start_time
-                                                }
-                                                -
-                                                {
-                                                    studentStats.activeClass
-                                                        .end_time
-                                                }
-                                            </p>
-                                        </div>
-                                        <div>
-                                            <p className="text-xs text-[#64748B]">
-                                                Mentor Pengajar
-                                            </p>
-                                            <p className="font-semibold text-[#0F172A]">
-                                                {
-                                                    studentStats.activeClass
-                                                        .mentor_name
-                                                }
-                                            </p>
-                                        </div>
-                                        <div>
-                                            <p className="text-xs text-[#64748B]">
-                                                Wali Murid Terdaftar
-                                            </p>
-                                            <p className="font-semibold text-[#0F172A]">
-                                                {studentStats.guardianName}
-                                            </p>
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <p className="mt-3 text-sm text-[#64748B]">
-                                        Belum terdaftar pada kelas aktif.
-                                    </p>
-                                )}
-
-                                <div className="mt-4 grid grid-cols-4 gap-2 text-center">
-                                    <div className="rounded-xl bg-[#ECFDF5] p-3">
-                                        <p className="font-mono text-xl font-bold text-[#047857]">
-                                            {studentStats.attendance.hadir}
-                                        </p>
-                                        <p className="text-xs font-medium text-[#047857]">
-                                            Hadir
-                                        </p>
-                                    </div>
-                                    <div className="rounded-xl bg-[#F1F5F9] p-3">
-                                        <p className="font-mono text-xl font-bold text-[#334155]">
-                                            {studentStats.attendance.sakit}
-                                        </p>
-                                        <p className="text-xs font-medium text-[#475569]">
-                                            Sakit
-                                        </p>
-                                    </div>
-                                    <div className="rounded-xl bg-[#FFFBEB] p-3">
-                                        <p className="font-mono text-xl font-bold text-[#B45309]">
-                                            {studentStats.attendance.izin}
-                                        </p>
-                                        <p className="text-xs font-medium text-[#B45309]">
-                                            Izin
-                                        </p>
-                                    </div>
-                                    <div className="rounded-xl bg-[#FFF1F2] p-3">
-                                        <p className="font-mono text-xl font-bold text-[#BE123C]">
-                                            {studentStats.attendance.alpha}
-                                        </p>
-                                        <p className="text-xs font-medium text-[#BE123C]">
-                                            Alpha
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
-                                <div className="mb-3 flex items-center justify-between">
-                                    <h3 className="font-display text-base font-bold text-[#0F172A]">
-                                        Nilai Akademik Terbaru
-                                    </h3>
-                                    <Link
-                                        href="/grades"
-                                        className="text-xs font-semibold text-[#0F172A] hover:underline"
-                                    >
-                                        Semua Nilai & Ekspor
-                                    </Link>
-                                </div>
-                                {studentStats.recentGrades.length === 0 ? (
-                                    <p className="text-sm text-[#64748B]">
-                                        Belum ada nilai yang diinput oleh
-                                        mentor.
-                                    </p>
-                                ) : (
-                                    <div className="divide-y divide-[#F1F5F9]">
-                                        {studentStats.recentGrades.map((g) => (
-                                            <div
-                                                key={g.id}
-                                                className="flex items-center justify-between py-2.5"
-                                            >
-                                                <div>
-                                                    <p className="text-sm font-semibold text-[#0F172A]">
-                                                        {g.subject_topic}
-                                                    </p>
-                                                    <p className="font-mono text-xs text-[#64748B]">
-                                                        {g.graded_at}
-                                                    </p>
-                                                </div>
-                                                <span className="rounded-lg bg-[#FEF9C3] px-3 py-1 font-mono text-sm font-bold text-[#0F172A]">
-                                                    {g.score}
-                                                </span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-
-                        <div className="space-y-4">
-                            <div className="rounded-2xl border border-[#E2E8F0] bg-[#0F172A] p-5 text-white">
-                                <p className="text-xs font-semibold text-slate-300 uppercase">
-                                    STATUS TAGIHAN SPP
-                                </p>
-                                <p className="mt-2 font-mono text-2xl font-bold text-[#E2A829]">
-                                    {formatRupiah(studentStats.unpaidTotal)}
-                                </p>
-                                <p className="mt-1 text-xs text-slate-300">
-                                    {studentStats.unpaidCount} bulan belum
-                                    dibayar
-                                    {studentStats.pendingVerificationCount >
-                                        0 &&
-                                        ` (${studentStats.pendingVerificationCount} menunggu verifikasi)`}
-                                </p>
-                                <Button
-                                    asChild
-                                    className="mt-4 h-11 w-full bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
-                                >
-                                    <Link href="/student/invoices">
-                                        Lihat & Bayar SPP
-                                    </Link>
-                                </Button>
-                            </div>
-
-                            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
-                                <h3 className="font-display text-base font-bold text-[#0F172A]">
-                                    Aksi Cepat Wali / Murid
-                                </h3>
-                                <div className="mt-3 grid gap-2">
-                                    <Button
-                                        asChild
-                                        variant="outline"
-                                        className="h-11 justify-start"
-                                    >
-                                        <Link href="/schedule-requests">
-                                            <CalendarCheck className="mr-2 size-4" />
-                                            Ajukan Pindah Kelas / Jadwal
-                                        </Link>
-                                    </Button>
-                                    <Button
-                                        asChild
-                                        variant="outline"
-                                        className="h-11 justify-start"
-                                    >
-                                        <a href="/exports/student-grades/pdf">
-                                            <Award className="mr-2 size-4" />
-                                            Unduh Rapor Nilai (PDF)
-                                        </a>
-                                    </Button>
-                                    <Button
-                                        asChild
-                                        variant="outline"
-                                        className="h-11 justify-start"
-                                    >
-                                        <a href="/exports/student-attendance/pdf">
-                                            <ClipboardCheck className="mr-2 size-4" />
-                                            Unduh Rekap Kehadiran (PDF)
-                                        </a>
                                     </Button>
                                 </div>
                             </div>

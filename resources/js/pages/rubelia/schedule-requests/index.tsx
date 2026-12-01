@@ -169,7 +169,7 @@ export default function ScheduleRequestsIndex({
                 </div>
 
                 {studentContext && (
-                    <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
+                    <div className="grid items-start gap-6 lg:grid-cols-[400px_1fr]">
                         <form
                             onSubmit={(e) => {
                                 e.preventDefault();
@@ -181,7 +181,7 @@ export default function ScheduleRequestsIndex({
                                         ),
                                 });
                             }}
-                            className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6"
+                            className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6 lg:sticky lg:top-24"
                         >
                             <div className="flex items-center justify-between">
                                 <h2 className="font-display text-lg font-bold text-[#0F172A]">
@@ -366,7 +366,7 @@ export default function ScheduleRequestsIndex({
                 )}
 
                 {mentorContext && (
-                    <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
+                    <div className="grid items-start gap-6 lg:grid-cols-[400px_1fr]">
                         <form
                             onSubmit={(e) => {
                                 e.preventDefault();
@@ -378,7 +378,7 @@ export default function ScheduleRequestsIndex({
                                         ),
                                 });
                             }}
-                            className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6"
+                            className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6 lg:sticky lg:top-24"
                         >
                             <h2 className="font-display text-lg font-bold text-[#0F172A]">
                                 Form Izin / Ganti Jadwal Mengajar
@@ -542,7 +542,7 @@ export default function ScheduleRequestsIndex({
                 )}
 
                 {staffContext && (
-                    <div className="grid gap-6 lg:grid-cols-2">
+                    <div className="grid items-start gap-6 lg:grid-cols-2">
                         <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
                             <h2 className="font-display text-lg font-bold text-[#0F172A]">
                                 1. Pengajuan Pindah Kelas / Jadwal Murid

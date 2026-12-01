@@ -107,7 +107,7 @@ export function PushNotificationToggle() {
             size="sm"
             onClick={togglePush}
             disabled={busy}
-            className="h-9 gap-1.5 text-xs font-semibold"
+            className="h-9 w-full justify-center gap-1.5 rounded-xl text-xs font-semibold sm:w-auto"
         >
             {subscribed ? (
                 <>

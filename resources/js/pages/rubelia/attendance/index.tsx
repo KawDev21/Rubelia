@@ -628,59 +628,114 @@ export default function AttendanceIndex({
                     <h2 className="font-display text-lg font-bold text-[#0F172A]">
                         Riwayat Sesi & Ketepatan Waktu Absen Mentor Terbaru
                     </h2>
-                    <div className="mt-3 overflow-x-auto">
-                        <table className="w-full min-w-[680px] text-left text-sm">
-                            <thead>
-                                <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#475569] uppercase">
-                                    <th className="px-3 py-2.5">Tanggal</th>
-                                    <th className="px-3 py-2.5">
-                                        Kelas & Sesi
-                                    </th>
-                                    <th className="px-3 py-2.5">Pengajar</th>
-                                    <th className="px-3 py-2.5">
-                                        Jam Absen & GPS
-                                    </th>
-                                    <th className="px-3 py-2.5">
-                                        Hadir / Alpha
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[#F1F5F9]">
+
+                    {recentSessions.length === 0 ? (
+                        <p className="mt-4 py-6 text-center text-sm text-[#64748B]">
+                            Belum ada riwayat sesi tercatat.
+                        </p>
+                    ) : (
+                        <>
+                            <div className="mt-4 space-y-3 md:hidden">
                                 {recentSessions.map((s) => (
-                                    <tr key={s.id}>
-                                        <td className="px-3 py-3 font-mono text-xs">
-                                            {s.session_date}
-                                        </td>
-                                        <td className="px-3 py-3 font-semibold text-[#0F172A]">
-                                            {s.study_class?.name} (Sesi{' '}
-                                            {s.session_number})
-                                        </td>
-                                        <td className="px-3 py-3">
-                                            {s.teacher?.name}
-                                        </td>
-                                        <td className="px-3 py-3 font-mono text-xs">
-                                            {s.checked_in_at.slice(11, 19) ||
-                                                s.checked_in_at}{' '}
-                                            ({s.distance_meters}m)
+                                    <div
+                                        key={s.id}
+                                        className="space-y-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs"
+                                    >
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="font-semibold text-[#0F172A]">
+                                                {s.study_class?.name} (Sesi{' '}
+                                                {s.session_number})
+                                            </span>
                                             {s.late_minutes > 0 ? (
-                                                <span className="ml-1.5 rounded bg-[#FFF1F2] px-1.5 py-0.5 font-bold text-[#BE123C]">
+                                                <span className="rounded bg-[#FFF1F2] px-2 py-0.5 font-mono font-bold text-[#BE123C]">
                                                     Telat {s.late_minutes}m
                                                 </span>
                                             ) : (
-                                                <span className="ml-1.5 rounded bg-[#ECFDF5] px-1.5 py-0.5 font-bold text-[#047857]">
+                                                <span className="rounded bg-[#ECFDF5] px-2 py-0.5 font-mono font-bold text-[#047857]">
                                                     Tepat
                                                 </span>
                                             )}
-                                        </td>
-                                        <td className="px-3 py-3 font-mono text-xs">
-                                            Hadir: {s.hadir_count} | Alpha:{' '}
+                                        </div>
+                                        <p className="text-[#475569]">
+                                            Pengajar:{' '}
+                                            <strong className="text-[#0F172A]">
+                                                {s.teacher?.name}
+                                            </strong>
+                                        </p>
+                                        <p className="font-mono text-[#64748B]">
+                                            {s.session_date} •{' '}
+                                            {s.checked_in_at.slice(11, 19) ||
+                                                s.checked_in_at}{' '}
+                                            ({s.distance_meters}m) • Hadir:{' '}
+                                            {s.hadir_count} | Alpha:{' '}
                                             {s.alpha_count}
-                                        </td>
-                                    </tr>
+                                        </p>
+                                    </div>
                                 ))}
-                            </tbody>
-                        </table>
-                    </div>
+                            </div>
+
+                            <div className="mt-3 hidden overflow-x-auto md:block">
+                                <table className="w-full text-left text-sm">
+                                    <thead>
+                                        <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#475569] uppercase">
+                                            <th className="px-3 py-2.5">
+                                                Tanggal
+                                            </th>
+                                            <th className="px-3 py-2.5">
+                                                Kelas & Sesi
+                                            </th>
+                                            <th className="px-3 py-2.5">
+                                                Pengajar
+                                            </th>
+                                            <th className="px-3 py-2.5">
+                                                Jam Absen & GPS
+                                            </th>
+                                            <th className="px-3 py-2.5">
+                                                Hadir / Alpha
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-[#F1F5F9]">
+                                        {recentSessions.map((s) => (
+                                            <tr key={s.id}>
+                                                <td className="px-3 py-3 font-mono text-xs">
+                                                    {s.session_date}
+                                                </td>
+                                                <td className="px-3 py-3 font-semibold text-[#0F172A]">
+                                                    {s.study_class?.name} (Sesi{' '}
+                                                    {s.session_number})
+                                                </td>
+                                                <td className="px-3 py-3">
+                                                    {s.teacher?.name}
+                                                </td>
+                                                <td className="px-3 py-3 font-mono text-xs">
+                                                    {s.checked_in_at.slice(
+                                                        11,
+                                                        19,
+                                                    ) || s.checked_in_at}{' '}
+                                                    ({s.distance_meters}m)
+                                                    {s.late_minutes > 0 ? (
+                                                        <span className="ml-1.5 rounded bg-[#FFF1F2] px-1.5 py-0.5 font-bold text-[#BE123C]">
+                                                            Telat{' '}
+                                                            {s.late_minutes}m
+                                                        </span>
+                                                    ) : (
+                                                        <span className="ml-1.5 rounded bg-[#ECFDF5] px-1.5 py-0.5 font-bold text-[#047857]">
+                                                            Tepat
+                                                        </span>
+                                                    )}
+                                                </td>
+                                                <td className="px-3 py-3 font-mono text-xs">
+                                                    Hadir: {s.hadir_count} |
+                                                    Alpha: {s.alpha_count}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </>
+                    )}
                 </section>
             </div>
         </>

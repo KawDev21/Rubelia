@@ -19,6 +19,7 @@ class StudyClass extends Model
         'session_number',
         'start_time',
         'end_time',
+        'room',
         'quota',
         'is_active',
     ];

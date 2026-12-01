@@ -30,12 +30,26 @@ class HandleInertiaRequests extends Middleware
             'scheduleRequests' => 0,
         ];
         $vapidPublicKey = '';
+        $userIdentityCode = null;
 
         if ($user && Schema::hasTable('settings')) {
             if ($user->isStaff()) {
                 $pendingBadges['payments'] = Payment::query()->where('status', 'pending')->count();
                 $pendingBadges['scheduleRequests'] = StudentClassRequest::query()->where('status', 'pending')->count()
                     + MentorLeaveRequest::query()->where('status', 'pending')->count();
+            }
+
+            if ($user->isStudent()) {
+                $userIdentityCode = $user->student()->value('student_code')
+                    ?: ('STD-'.str_pad((string) $user->id, 4, '0', STR_PAD_LEFT));
+            } else {
+                $prefix = match ($user->role) {
+                    'master' => 'OWN',
+                    'admin' => 'ADM',
+                    'mentor' => 'MTR',
+                    default => 'USR',
+                };
+                $userIdentityCode = $prefix.'-'.str_pad((string) $user->id, 4, '0', STR_PAD_LEFT);
             }
 
             $vapidPublicKey = app(WebPushService::class)->getOrCreateVapidKeys()['publicKey'];
@@ -46,6 +60,7 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name', 'Rubelia'),
             'auth' => [
                 'user' => $user,
+                'identityCode' => $userIdentityCode,
             ],
             'pendingBadges' => $pendingBadges,
             'vapidPublicKey' => $vapidPublicKey,

@@ -18,6 +18,7 @@ export type User = {
 
 export type Auth = {
     user: User;
+    identityCode?: string | null;
 };
 
 export type Passkey = {

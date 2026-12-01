@@ -1,39 +1,52 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, router } from '@inertiajs/react';
+import { ArrowLeft, Check, KeyRound, ShieldCheck } from 'lucide-react';
 import { useRef } from 'react';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { edit } from '@/routes/security';
-import type { Props as ManagePasskeysProps } from '@/components/manage-passkeys';
-import ManagePasskeys from '@/components/manage-passkeys';
-import type { Props as ManageTwoFactorProps } from '@/components/manage-two-factor';
-import ManageTwoFactor from '@/components/manage-two-factor';
 
-// oxfmt-ignore
 type Props = {
     passwordRules: string;
-} & ManagePasskeysProps &
-    ManageTwoFactorProps;
+};
 
 export default function Security(props: Props) {
     const passwordInput = useRef<HTMLInputElement>(null);
     const currentPasswordInput = useRef<HTMLInputElement>(null);
 
+    const handleMobileBack = () => {
+        if (typeof window !== 'undefined' && window.history.length > 1) {
+            window.history.back();
+            return;
+        }
+        router.visit('/dashboard');
+    };
+
     return (
         <>
-            <Head title="Security settings" />
+            <Head title="Password & Keamanan" />
 
-            <h1 className="sr-only">Security settings</h1>
-
-            <div className="space-y-6">
-                <Heading
-                    variant="small"
-                    title="Update password"
-                    description="Ensure your account is using a long, random password to stay secure"
-                />
+            <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_16px_32px_-16px_rgba(15,23,42,0.06)] sm:p-7">
+                <div className="mb-6 flex items-start gap-3 border-b border-[#F1F5F9] pb-4">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#FEF9C3] text-[#0F172A]">
+                        <KeyRound className="size-5 stroke-[2]" />
+                    </span>
+                    <div className="space-y-1">
+                        <h2 className="font-display text-lg font-bold tracking-tight text-[#0F172A] sm:text-xl">
+                            Form Perubahan Password
+                        </h2>
+                        <p className="text-xs leading-relaxed text-[#64748B] sm:text-sm">
+                            Masukkan password saat ini (format tanggal lahir{' '}
+                            <span className="font-mono font-semibold text-[#334155]">
+                                ddmmyyyy
+                            </span>{' '}
+                            bila belum pernah diubah), lalu isi password baru
+                            beserta konfirmasi password.
+                        </p>
+                    </div>
+                </div>
 
                 <Form
                     {...SecurityController.update.form()}
@@ -55,54 +68,57 @@ export default function Security(props: Props) {
                             currentPasswordInput.current?.focus();
                         }
                     }}
-                    className="space-y-6"
+                    className="max-w-xl space-y-5"
                 >
-                    {({ errors, processing }) => (
+                    {({ errors, processing, recentlySuccessful }) => (
                         <>
-                            <div className="grid gap-2">
+                            <div className="grid gap-1.5">
                                 <Label htmlFor="current_password">
-                                    Current password
+                                    Password Saat Ini
                                 </Label>
 
                                 <PasswordInput
                                     id="current_password"
                                     ref={currentPasswordInput}
                                     name="current_password"
-                                    className="mt-1 block w-full"
+                                    required
+                                    className="h-11 rounded-xl"
                                     autoComplete="current-password"
-                                    placeholder="Current password"
+                                    placeholder="Masukkan password saat ini"
                                 />
 
                                 <InputError message={errors.current_password} />
                             </div>
 
-                            <div className="grid gap-2">
-                                <Label htmlFor="password">New password</Label>
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="password">Password Baru</Label>
 
                                 <PasswordInput
                                     id="password"
                                     ref={passwordInput}
                                     name="password"
-                                    className="mt-1 block w-full"
+                                    required
+                                    className="h-11 rounded-xl"
                                     autoComplete="new-password"
-                                    placeholder="New password"
+                                    placeholder="Minimal 8 karakter"
                                     passwordrules={props.passwordRules}
                                 />
 
                                 <InputError message={errors.password} />
                             </div>
 
-                            <div className="grid gap-2">
+                            <div className="grid gap-1.5">
                                 <Label htmlFor="password_confirmation">
-                                    Confirm password
+                                    Konfirmasi Password Baru
                                 </Label>
 
                                 <PasswordInput
                                     id="password_confirmation"
                                     name="password_confirmation"
-                                    className="mt-1 block w-full"
+                                    required
+                                    className="h-11 rounded-xl"
                                     autoComplete="new-password"
-                                    placeholder="Confirm password"
+                                    placeholder="Ulangi password baru yang sama"
                                     passwordrules={props.passwordRules}
                                 />
 
@@ -111,29 +127,45 @@ export default function Security(props: Props) {
                                 />
                             </div>
 
-                            <div className="flex items-center gap-4">
+                            {recentlySuccessful && (
+                                <div className="flex items-center gap-2 rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3.5 py-2.5 text-xs font-semibold text-[#047857]">
+                                    <ShieldCheck className="size-4 shrink-0" />
+                                    <span>
+                                        Password berhasil diperbarui dan siap
+                                        digunakan saat login berikutnya.
+                                    </span>
+                                </div>
+                            )}
+
+                            <div className="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:items-center">
                                 <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={handleMobileBack}
+                                    className="h-11 w-full gap-2 rounded-xl border-[#CBD5E1] font-semibold text-[#0F172A] md:hidden"
+                                >
+                                    <ArrowLeft className="size-4" />
+                                    <span>Kembali</span>
+                                </Button>
+
+                                <Button
+                                    type="submit"
                                     disabled={processing}
                                     data-test="update-password-button"
+                                    className="h-11 w-full gap-2 rounded-xl bg-[#E2A829] px-6 font-semibold text-[#0F172A] hover:bg-[#CA8A04] sm:w-auto"
                                 >
-                                    Save
+                                    <Check className="size-4" />
+                                    <span>
+                                        {processing
+                                            ? 'Menyimpan Password...'
+                                            : 'Simpan Password Baru'}
+                                    </span>
                                 </Button>
                             </div>
                         </>
                     )}
                 </Form>
-            </div>
-
-            <ManageTwoFactor
-                canManageTwoFactor={props.canManageTwoFactor}
-                requiresConfirmation={props.requiresConfirmation}
-                twoFactorEnabled={props.twoFactorEnabled}
-            />
-
-            <ManagePasskeys
-                canManagePasskeys={props.canManagePasskeys}
-                passkeys={props.passkeys}
-            />
+            </section>
         </>
     );
 }
@@ -141,7 +173,7 @@ export default function Security(props: Props) {
 Security.layout = {
     breadcrumbs: [
         {
-            title: 'Security settings',
+            title: 'Password & Keamanan',
             href: edit(),
         },
     ],

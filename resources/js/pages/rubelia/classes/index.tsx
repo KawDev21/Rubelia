@@ -21,6 +21,7 @@ type ClassItem = {
     session_number: number;
     start_time: string;
     end_time: string;
+    room?: string;
     quota: number;
     enrolled_count: number;
     remaining_quota: number;
@@ -52,6 +53,7 @@ export default function ClassesIndex({
         session_number: 1,
         start_time: '14:00',
         end_time: '15:30',
+        room: 'Ruang R-01',
         quota: 12,
         is_active: true,
     });
@@ -76,6 +78,7 @@ export default function ClassesIndex({
             session_number: cls.session_number,
             start_time: cls.start_time,
             end_time: cls.end_time,
+            room: cls.room ?? 'Ruang R-01',
             quota: cls.quota,
             is_active: cls.is_active,
         });
@@ -91,6 +94,7 @@ export default function ClassesIndex({
             session_number: 1,
             start_time: '14:00',
             end_time: '15:30',
+            room: 'Ruang R-01',
             quota: 12,
             is_active: true,
         });
@@ -120,12 +124,12 @@ export default function ClassesIndex({
             <Head title="Jadwal & Kelas Rubelia" />
 
             <div className="space-y-6">
-                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
                     <div>
-                        <h1 className="font-display text-2xl font-bold text-[#0F172A]">
+                        <h1 className="font-display text-[clamp(1.375rem,2.3vw,1.75rem)] font-bold text-[#0F172A]">
                             Jadwal Kelas & Sesi Belajar (Sesi 1 - 7)
                         </h1>
-                        <p className="text-sm text-[#475569]">
+                        <p className="mt-1 text-sm text-[#475569]">
                             Pengaturan kelas berdasarkan jenjang, mentor
                             pengajar, jadwal hari/jam sesi, serta sisa slot
                             kuota murid.
@@ -174,12 +178,12 @@ export default function ClassesIndex({
                 </div>
 
                 <div
-                    className={`grid gap-6 ${canManage ? 'lg:grid-cols-[1fr_2fr]' : ''}`}
+                    className={`grid items-start gap-6 ${canManage ? 'lg:grid-cols-[380px_1fr]' : ''}`}
                 >
                     {canManage && (
                         <form
                             onSubmit={submit}
-                            className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6"
+                            className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6 lg:sticky lg:top-24"
                         >
                             <h2 className="font-display text-lg font-bold text-[#0F172A]">
                                 {editing
@@ -216,7 +220,7 @@ export default function ClassesIndex({
                                     }
                                     placeholder="Contoh: SMP Reguler B - Sesi 4"
                                     required
-                                    className="h-11"
+                                    className="h-11 rounded-xl"
                                 />
                                 <InputError message={form.errors.name} />
                             </div>
@@ -244,7 +248,7 @@ export default function ClassesIndex({
 
                             <div className="grid gap-1.5">
                                 <Label>Hari Pertemuan</Label>
-                                <div className="flex flex-wrap gap-1.5">
+                                <div className="grid grid-cols-3 gap-1.5">
                                     {ALL_DAYS.map((day) => {
                                         const selected =
                                             form.data.days.includes(day);
@@ -253,7 +257,7 @@ export default function ClassesIndex({
                                                 key={day}
                                                 type="button"
                                                 onClick={() => toggleDay(day)}
-                                                className={`h-9 rounded-lg border px-3 text-xs font-semibold ${
+                                                className={`h-10 rounded-xl border text-xs font-semibold transition-colors ${
                                                     selected
                                                         ? 'border-[#0F172A] bg-[#0F172A] text-[#E2A829]'
                                                         : 'border-[#CBD5E1] bg-[#F8FAFC] text-[#475569]'
@@ -267,8 +271,8 @@ export default function ClassesIndex({
                                 <InputError message={form.errors.days} />
                             </div>
 
-                            <div className="grid grid-cols-2 gap-3">
-                                <div>
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <div className="grid gap-1.5">
                                     <Label>Urutan Sesi (1-7)</Label>
                                     <select
                                         value={form.data.session_number}
@@ -278,7 +282,7 @@ export default function ClassesIndex({
                                                 Number(e.target.value),
                                             )
                                         }
-                                        className="mt-1 h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 font-mono text-sm"
+                                        className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 font-mono text-sm"
                                     >
                                         {[1, 2, 3, 4, 5, 6, 7].map((n) => (
                                             <option key={n} value={n}>
@@ -287,8 +291,8 @@ export default function ClassesIndex({
                                         ))}
                                     </select>
                                 </div>
-                                <div>
-                                    <Label>Kuota Maksimal Murid</Label>
+                                <div className="grid gap-1.5">
+                                    <Label>Kuota Maksimal</Label>
                                     <Input
                                         type="number"
                                         min={1}
@@ -300,13 +304,13 @@ export default function ClassesIndex({
                                                 Number(e.target.value),
                                             )
                                         }
-                                        className="mt-1 h-11 font-mono"
+                                        className="h-11 rounded-xl font-mono"
                                     />
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-3">
-                                <div>
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <div className="grid gap-1.5">
                                     <Label>Jam Mulai</Label>
                                     <Input
                                         type="time"
@@ -317,10 +321,10 @@ export default function ClassesIndex({
                                                 e.target.value,
                                             )
                                         }
-                                        className="mt-1 h-11 font-mono"
+                                        className="h-11 rounded-xl font-mono"
                                     />
                                 </div>
-                                <div>
+                                <div className="grid gap-1.5">
                                     <Label>Jam Selesai</Label>
                                     <Input
                                         type="time"
@@ -331,9 +335,21 @@ export default function ClassesIndex({
                                                 e.target.value,
                                             )
                                         }
-                                        className="mt-1 h-11 font-mono"
+                                        className="h-11 rounded-xl font-mono"
                                     />
                                 </div>
+                            </div>
+
+                            <div className="grid gap-1.5">
+                                <Label>Ruang Belajar</Label>
+                                <Input
+                                    value={form.data.room}
+                                    onChange={(e) =>
+                                        form.setData('room', e.target.value)
+                                    }
+                                    placeholder="Contoh: Ruang R-01 / Lantai 2"
+                                    className="h-11 rounded-xl"
+                                />
                             </div>
 
                             {editing && (
@@ -355,11 +371,11 @@ export default function ClassesIndex({
                                 </div>
                             )}
 
-                            <div className="flex gap-2">
+                            <div className="flex gap-2 pt-1">
                                 <Button
                                     type="submit"
                                     disabled={form.processing}
-                                    className="h-11 flex-1 bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                                    className="h-11 flex-1 rounded-xl bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
                                 >
                                     <CalendarPlus className="mr-1.5 size-4" />
                                     {editing
@@ -370,7 +386,7 @@ export default function ClassesIndex({
                                     <Button
                                         type="button"
                                         variant="outline"
-                                        className="h-11"
+                                        className="h-11 rounded-xl"
                                         onClick={resetForm}
                                     >
                                         Batal
@@ -391,7 +407,7 @@ export default function ClassesIndex({
                                     key={cls.id}
                                     className="flex flex-col justify-between gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:flex-row sm:items-center"
                                 >
-                                    <div className="space-y-1.5">
+                                    <div className="min-w-0 space-y-1.5">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span
                                                 className={`rounded-md border px-2.5 py-0.5 text-xs font-semibold ${levelBadgeClass(cls.level_slug)}`}
@@ -410,23 +426,27 @@ export default function ClassesIndex({
                                                 </span>
                                             )}
                                         </div>
-                                        <p className="text-xs text-[#475569]">
+                                        <p className="text-xs leading-relaxed text-[#475569]">
                                             Hari:{' '}
                                             <strong>
                                                 {cls.days.join(', ')}
                                             </strong>{' '}
-                                            | Jam:{' '}
+                                            • Jam:{' '}
                                             <span className="font-mono font-semibold text-[#0F172A]">
                                                 {cls.start_time} -{' '}
                                                 {cls.end_time}
                                             </span>{' '}
-                                            | Mentor:{' '}
-                                            <strong>{cls.mentor_name}</strong>
+                                            • Mentor:{' '}
+                                            <strong>{cls.mentor_name}</strong> •
+                                            Ruang:{' '}
+                                            <strong>
+                                                {cls.room ?? 'Ruang Utama'}
+                                            </strong>
                                         </p>
                                     </div>
 
-                                    <div className="flex items-center justify-between gap-4 sm:justify-end">
-                                        <div className="text-right">
+                                    <div className="flex items-center justify-between gap-4 border-t border-[#F1F5F9] pt-3 sm:justify-end sm:border-t-0 sm:pt-0">
+                                        <div className="sm:text-right">
                                             <p className="font-mono text-sm font-bold text-[#0F172A]">
                                                 {cls.enrolled_count} /{' '}
                                                 {cls.quota} murid
@@ -449,9 +469,10 @@ export default function ClassesIndex({
                                                 type="button"
                                                 variant="outline"
                                                 size="sm"
+                                                className="h-10 rounded-xl px-3.5"
                                                 onClick={() => startEdit(cls)}
                                             >
-                                                <Edit3 className="mr-1 size-3.5" />
+                                                <Edit3 className="mr-1.5 size-3.5" />
                                                 Edit
                                             </Button>
                                         )}

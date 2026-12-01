@@ -179,83 +179,152 @@ export default function MentorPayrollPage({
                                 </div>
 
                                 {open && (
-                                    <div className="mt-4 overflow-x-auto border-t border-[#F1F5F9] pt-4">
+                                    <div className="mt-4 border-t border-[#F1F5F9] pt-4">
                                         {row.details.length === 0 ? (
                                             <p className="text-xs text-[#64748B]">
                                                 Belum ada sesi mengajar pada
                                                 bulan ini.
                                             </p>
                                         ) : (
-                                            <table className="w-full min-w-[600px] text-left text-xs">
-                                                <thead>
-                                                    <tr className="bg-[#F8FAFC] font-semibold text-[#475569]">
-                                                        <th className="px-3 py-2">
-                                                            Tanggal
-                                                        </th>
-                                                        <th className="px-3 py-2">
-                                                            Kelas & Sesi
-                                                        </th>
-                                                        <th className="px-3 py-2">
-                                                            Jadwal vs Jam Absen
-                                                        </th>
-                                                        <th className="px-3 py-2">
-                                                            Jarak GPS
-                                                        </th>
-                                                        <th className="px-3 py-2 text-right">
-                                                            Fee Sesi
-                                                        </th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody className="divide-y divide-[#F1F5F9]">
+                                            <>
+                                                <div className="space-y-2.5 md:hidden">
                                                     {row.details.map((d) => (
-                                                        <tr key={d.id}>
-                                                            <td className="px-3 py-2 font-mono">
-                                                                {d.date}
-                                                            </td>
-                                                            <td className="px-3 py-2 font-semibold text-[#0F172A]">
-                                                                {d.class_name}{' '}
-                                                                (Sesi{' '}
-                                                                {
-                                                                    d.session_number
-                                                                }
-                                                                )
-                                                                {d.is_substitute &&
-                                                                    ' [Pengganti]'}
-                                                            </td>
-                                                            <td className="px-3 py-2 font-mono">
+                                                        <div
+                                                            key={d.id}
+                                                            className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-xs"
+                                                        >
+                                                            <div className="flex items-center justify-between gap-2">
+                                                                <span className="font-semibold text-[#0F172A]">
+                                                                    {
+                                                                        d.class_name
+                                                                    }{' '}
+                                                                    (Sesi{' '}
+                                                                    {
+                                                                        d.session_number
+                                                                    }
+                                                                    )
+                                                                </span>
+                                                                <span className="font-mono font-bold text-[#0F172A]">
+                                                                    {formatRupiah(
+                                                                        d.fee,
+                                                                    )}
+                                                                </span>
+                                                            </div>
+                                                            <p className="mt-1 font-mono text-[#475569]">
+                                                                {d.date} •{' '}
                                                                 {
                                                                     d.scheduled_start
                                                                 }{' '}
                                                                 {'->'}{' '}
                                                                 {
                                                                     d.checked_in_at
-                                                                }
-                                                                {d.late_minutes >
-                                                                    0 && (
-                                                                    <span className="ml-1.5 font-bold text-[#BE123C]">
-                                                                        (Telat{' '}
-                                                                        {
-                                                                            d.late_minutes
-                                                                        }
-                                                                        m)
-                                                                    </span>
-                                                                )}
-                                                            </td>
-                                                            <td className="px-3 py-2 font-mono">
+                                                                }{' '}
+                                                                (
                                                                 {
                                                                     d.distance_meters
-                                                                }{' '}
-                                                                m
-                                                            </td>
-                                                            <td className="px-3 py-2 text-right font-mono font-semibold">
-                                                                {formatRupiah(
-                                                                    d.fee,
-                                                                )}
-                                                            </td>
-                                                        </tr>
+                                                                }
+                                                                m)
+                                                            </p>
+                                                            {d.late_minutes >
+                                                                0 && (
+                                                                <p className="mt-0.5 font-mono font-bold text-[#BE123C]">
+                                                                    Terlambat{' '}
+                                                                    {
+                                                                        d.late_minutes
+                                                                    }{' '}
+                                                                    menit
+                                                                </p>
+                                                            )}
+                                                        </div>
                                                     ))}
-                                                </tbody>
-                                            </table>
+                                                </div>
+
+                                                <div className="hidden overflow-x-auto md:block">
+                                                    <table className="w-full text-left text-xs">
+                                                        <thead>
+                                                            <tr className="bg-[#F8FAFC] font-semibold text-[#475569]">
+                                                                <th className="px-3 py-2">
+                                                                    Tanggal
+                                                                </th>
+                                                                <th className="px-3 py-2">
+                                                                    Kelas & Sesi
+                                                                </th>
+                                                                <th className="px-3 py-2">
+                                                                    Jadwal vs
+                                                                    Jam Absen
+                                                                </th>
+                                                                <th className="px-3 py-2">
+                                                                    Jarak GPS
+                                                                </th>
+                                                                <th className="px-3 py-2 text-right">
+                                                                    Fee Sesi
+                                                                </th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody className="divide-y divide-[#F1F5F9]">
+                                                            {row.details.map(
+                                                                (d) => (
+                                                                    <tr
+                                                                        key={
+                                                                            d.id
+                                                                        }
+                                                                    >
+                                                                        <td className="px-3 py-2 font-mono">
+                                                                            {
+                                                                                d.date
+                                                                            }
+                                                                        </td>
+                                                                        <td className="px-3 py-2 font-semibold text-[#0F172A]">
+                                                                            {
+                                                                                d.class_name
+                                                                            }{' '}
+                                                                            (Sesi{' '}
+                                                                            {
+                                                                                d.session_number
+                                                                            }
+                                                                            )
+                                                                            {d.is_substitute &&
+                                                                                ' [Pengganti]'}
+                                                                        </td>
+                                                                        <td className="px-3 py-2 font-mono">
+                                                                            {
+                                                                                d.scheduled_start
+                                                                            }{' '}
+                                                                            {
+                                                                                '->'
+                                                                            }{' '}
+                                                                            {
+                                                                                d.checked_in_at
+                                                                            }
+                                                                            {d.late_minutes >
+                                                                                0 && (
+                                                                                <span className="ml-1.5 font-bold text-[#BE123C]">
+                                                                                    (Telat{' '}
+                                                                                    {
+                                                                                        d.late_minutes
+                                                                                    }
+                                                                                    m)
+                                                                                </span>
+                                                                            )}
+                                                                        </td>
+                                                                        <td className="px-3 py-2 font-mono">
+                                                                            {
+                                                                                d.distance_meters
+                                                                            }{' '}
+                                                                            m
+                                                                        </td>
+                                                                        <td className="px-3 py-2 text-right font-mono font-semibold">
+                                                                            {formatRupiah(
+                                                                                d.fee,
+                                                                            )}
+                                                                        </td>
+                                                                    </tr>
+                                                                ),
+                                                            )}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </>
                                         )}
                                     </div>
                                 )}

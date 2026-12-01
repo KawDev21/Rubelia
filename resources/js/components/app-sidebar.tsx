@@ -13,26 +13,27 @@ import {
     Users,
     Wallet,
 } from 'lucide-react';
-import AppLogo from '@/components/app-logo';
 import { NavUser } from '@/components/nav-user';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
     Sidebar,
     SidebarContent,
     SidebarFooter,
     SidebarGroup,
-    SidebarGroupLabel,
     SidebarHeader,
     SidebarMenu,
     SidebarMenuBadge,
     SidebarMenuButton,
     SidebarMenuItem,
-    SidebarSeparator,
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/hooks/use-current-url';
+import { useInitials } from '@/hooks/use-initials';
+import { roleLabel } from '@/lib/rubelia';
 import type { Auth } from '@/types';
 
-type MenuEntry = {
+export type MenuEntry = {
     title: string;
+    shortTitle: string;
     href: string;
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
@@ -44,49 +45,77 @@ export function getRoleMenuItems(
 ): MenuEntry[] {
     if (role === 'master') {
         return [
-            { title: 'Ringkasan', href: '/dashboard', icon: LayoutGrid },
-            { title: 'Pendaftaran & Murid', href: '/students', icon: Users },
-            { title: 'Jadwal & Kelas', href: '/classes', icon: CalendarDays },
+            {
+                title: 'Ringkasan',
+                shortTitle: 'Beranda',
+                href: '/dashboard',
+                icon: LayoutGrid,
+            },
+            {
+                title: 'Pendaftaran & Murid',
+                shortTitle: 'Murid',
+                href: '/students',
+                icon: Users,
+            },
+            {
+                title: 'Jadwal & Kelas',
+                shortTitle: 'Kelas',
+                href: '/classes',
+                icon: CalendarDays,
+            },
+            {
+                title: 'SPP & Buku Kas',
+                shortTitle: 'Keuangan',
+                href: '/finance',
+                icon: Wallet,
+                badge: pendingBadges?.payments,
+            },
             {
                 title: 'Pengajuan Jadwal',
+                shortTitle: 'Pengajuan',
                 href: '/schedule-requests',
                 icon: CalendarClock,
                 badge: pendingBadges?.scheduleRequests,
             },
             {
                 title: 'Absensi Sesi & GPS',
+                shortTitle: 'Absensi',
                 href: '/attendance',
                 icon: ClipboardCheck,
             },
-            { title: 'Nilai Akademik', href: '/grades', icon: Award },
+            {
+                title: 'Nilai Akademik',
+                shortTitle: 'Nilai',
+                href: '/grades',
+                icon: Award,
+            },
             {
                 title: 'Evaluasi Mentor',
+                shortTitle: 'Evaluasi',
                 href: '/evaluations',
                 icon: MessageSquareText,
             },
             {
-                title: 'SPP & Buku Kas',
-                href: '/finance',
-                icon: Wallet,
-                badge: pendingBadges?.payments,
-            },
-            {
                 title: 'Gaji & Kinerja Mentor',
+                shortTitle: 'Gaji',
                 href: '/mentor-payroll',
                 icon: CreditCard,
             },
             {
                 title: 'Broadcast Notif HP',
+                shortTitle: 'Broadcast',
                 href: '/broadcasts',
                 icon: BellRing,
             },
             {
                 title: 'Akun Staf & Mentor',
+                shortTitle: 'Staf',
                 href: '/staff-accounts',
                 icon: ShieldAlert,
             },
             {
                 title: 'Pengaturan Sistem',
+                shortTitle: 'Sistem',
                 href: '/system-settings',
                 icon: Settings2,
             },
@@ -95,34 +124,59 @@ export function getRoleMenuItems(
 
     if (role === 'admin') {
         return [
-            { title: 'Ringkasan', href: '/dashboard', icon: LayoutGrid },
-            { title: 'Pendaftaran & Murid', href: '/students', icon: Users },
-            { title: 'Jadwal & Kelas', href: '/classes', icon: CalendarDays },
+            {
+                title: 'Ringkasan',
+                shortTitle: 'Beranda',
+                href: '/dashboard',
+                icon: LayoutGrid,
+            },
+            {
+                title: 'Pendaftaran & Murid',
+                shortTitle: 'Murid',
+                href: '/students',
+                icon: Users,
+            },
+            {
+                title: 'Jadwal & Kelas',
+                shortTitle: 'Kelas',
+                href: '/classes',
+                icon: CalendarDays,
+            },
+            {
+                title: 'SPP & Buku Kas',
+                shortTitle: 'Keuangan',
+                href: '/finance',
+                icon: Wallet,
+                badge: pendingBadges?.payments,
+            },
             {
                 title: 'Pengajuan Jadwal',
+                shortTitle: 'Pengajuan',
                 href: '/schedule-requests',
                 icon: CalendarClock,
                 badge: pendingBadges?.scheduleRequests,
             },
             {
                 title: 'Rekap Absensi',
+                shortTitle: 'Absensi',
                 href: '/attendance',
                 icon: ClipboardCheck,
             },
-            { title: 'Nilai Akademik', href: '/grades', icon: Award },
+            {
+                title: 'Nilai Akademik',
+                shortTitle: 'Nilai',
+                href: '/grades',
+                icon: Award,
+            },
             {
                 title: 'Evaluasi Mentor',
+                shortTitle: 'Evaluasi',
                 href: '/evaluations',
                 icon: MessageSquareText,
             },
             {
-                title: 'SPP & Buku Kas',
-                href: '/finance',
-                icon: Wallet,
-                badge: pendingBadges?.payments,
-            },
-            {
                 title: 'Broadcast Notif HP',
+                shortTitle: 'Broadcast',
                 href: '/broadcasts',
                 icon: BellRing,
             },
@@ -131,42 +185,73 @@ export function getRoleMenuItems(
 
     if (role === 'mentor') {
         return [
-            { title: 'Beranda Mentor', href: '/dashboard', icon: LayoutGrid },
+            {
+                title: 'Beranda Mentor',
+                shortTitle: 'Beranda',
+                href: '/dashboard',
+                icon: LayoutGrid,
+            },
             {
                 title: 'Absen GPS & Murid',
+                shortTitle: 'Absensi',
                 href: '/attendance',
                 icon: ClipboardCheck,
             },
             {
                 title: 'Jadwal Kelas Saya',
+                shortTitle: 'Kelas',
                 href: '/classes',
                 icon: CalendarDays,
             },
             {
+                title: 'Input Nilai Murid',
+                shortTitle: 'Nilai',
+                href: '/grades',
+                icon: Award,
+            },
+            {
                 title: 'Izin / Ganti Jadwal',
+                shortTitle: 'Izin',
                 href: '/schedule-requests',
                 icon: CalendarClock,
             },
-            { title: 'Input Nilai Murid', href: '/grades', icon: Award },
         ];
     }
 
     return [
-        { title: 'Beranda Murid', href: '/dashboard', icon: LayoutGrid },
-        { title: 'Tagihan SPP', href: '/student/invoices', icon: Wallet },
+        {
+            title: 'Beranda Murid',
+            shortTitle: 'Beranda',
+            href: '/dashboard',
+            icon: LayoutGrid,
+        },
+        {
+            title: 'Tagihan SPP',
+            shortTitle: 'SPP',
+            href: '/student/invoices',
+            icon: Wallet,
+        },
         {
             title: 'Riwayat Kehadiran',
+            shortTitle: 'Hadir',
             href: '/attendance',
             icon: ClipboardCheck,
         },
-        { title: 'Daftar Nilai', href: '/grades', icon: Award },
+        {
+            title: 'Daftar Nilai',
+            shortTitle: 'Nilai',
+            href: '/grades',
+            icon: Award,
+        },
         {
             title: 'Pindah Kelas / Jadwal',
+            shortTitle: 'Jadwal',
             href: '/schedule-requests',
             icon: CalendarClock,
         },
         {
             title: 'Ulasan Mentor',
+            shortTitle: 'Ulasan',
             href: '/evaluations',
             icon: MessageSquareText,
         },
@@ -179,36 +264,61 @@ export function AppSidebar() {
         pendingBadges?: { payments?: number; scheduleRequests?: number };
     }>().props;
     const { isCurrentUrl } = useCurrentUrl();
+    const getInitials = useInitials();
 
-    const items = getRoleMenuItems(auth?.user?.role, pendingBadges);
+    const user = auth?.user;
+    const items = getRoleMenuItems(user?.role, pendingBadges);
+    const identitySubtext = auth?.identityCode
+        ? user?.role === 'student'
+            ? auth.identityCode
+            : `${auth.identityCode} • ${roleLabel(user?.role)}`
+        : roleLabel(user?.role);
 
     return (
         <Sidebar collapsible="icon" variant="floating">
-            <SidebarHeader className="p-2.5">
+            {/* TOP USER PROFILE HEADER (Sesuai Lo-Fi: Avatar Bulat + Nama + ID/Role di Bagian Atas) */}
+            <SidebarHeader className="px-3.5 pt-4 pb-3 group-data-[collapsible=icon]:px-2">
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             size="lg"
                             asChild
-                            tooltip={{ children: 'Rubelia Dashboard' }}
-                            className="group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:justify-center hover:bg-[#1E293B]"
+                            tooltip={{
+                                children: user
+                                    ? `${user.name} (${identitySubtext})`
+                                    : 'Profil Rubelia',
+                            }}
+                            className="h-auto rounded-2xl p-2 group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-12! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! hover:bg-[#1E293B]"
                         >
                             <Link href="/dashboard" prefetch>
-                                <AppLogo />
+                                <Avatar className="size-11 shrink-0 overflow-hidden rounded-full border-2 border-[#E2A829] bg-white shadow-xs group-data-[collapsible=icon]:size-10">
+                                    <AvatarImage
+                                        src={user?.avatar}
+                                        alt={user?.name ?? 'User'}
+                                    />
+                                    <AvatarFallback className="rounded-full bg-white font-display text-sm font-bold text-[#0F172A]">
+                                        {getInitials(user?.name ?? 'R')}
+                                    </AvatarFallback>
+                                </Avatar>
+
+                                <div className="ml-1 grid min-w-0 flex-1 text-left leading-snug group-data-[collapsible=icon]:hidden">
+                                    <span className="truncate font-display text-sm font-bold text-white">
+                                        {user?.name ?? 'Rubelia'}
+                                    </span>
+                                    <span className="truncate font-mono text-[11px] font-medium text-slate-400">
+                                        {identitySubtext}
+                                    </span>
+                                </div>
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 </SidebarMenu>
             </SidebarHeader>
 
-            <SidebarSeparator className="bg-slate-800/80" />
-
-            <SidebarContent className="py-1">
-                <SidebarGroup className="px-2.5 py-1 group-data-[collapsible=icon]:px-2">
-                    <SidebarGroupLabel className="px-2 text-[10.5px] font-semibold tracking-wider text-slate-400 uppercase">
-                        Menu Navigasi
-                    </SidebarGroupLabel>
-                    <SidebarMenu className="gap-1">
+            {/* MIDDLE ROLE NAVIGATION ITEMS */}
+            <SidebarContent className="py-2">
+                <SidebarGroup className="px-3 py-0 group-data-[collapsible=icon]:px-2">
+                    <SidebarMenu className="gap-1.5">
                         {items.map((item) => {
                             const active = isCurrentUrl(item.href);
                             const hasBadge = Boolean(
@@ -222,8 +332,8 @@ export function AppSidebar() {
                                         tooltip={{ children: item.title }}
                                         className={
                                             active
-                                                ? 'h-10 rounded-xl bg-[#E2A829]! font-semibold text-[#0F172A]! shadow-xs group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! hover:bg-[#CA8A04]! hover:text-[#0F172A]!'
-                                                : 'h-10 rounded-xl text-slate-300 group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! hover:bg-[#1E293B] hover:text-white'
+                                                ? 'h-11 rounded-2xl bg-[#E2A829]! px-3.5 font-semibold text-[#0F172A]! shadow-xs group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-11! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! hover:bg-[#CA8A04]! hover:text-[#0F172A]!'
+                                                : 'h-11 rounded-2xl px-3.5 text-slate-300 group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-11! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! hover:bg-[#1E293B] hover:text-white'
                                         }
                                     >
                                         <Link href={item.href} prefetch>
@@ -242,10 +352,10 @@ export function AppSidebar() {
 
                                     {hasBadge && (
                                         <>
-                                            <SidebarMenuBadge className="top-2 right-2 rounded-full bg-[#FFF1F2] px-2 font-mono text-[11px] font-bold text-[#BE123C]">
+                                            <SidebarMenuBadge className="top-2.5 right-2.5 rounded-full bg-[#FFF1F2] px-2 font-mono text-[11px] font-bold text-[#BE123C]">
                                                 {item.badge}
                                             </SidebarMenuBadge>
-                                            <span className="pointer-events-none absolute top-1.5 right-2 hidden size-2 rounded-full bg-[#E11D48] ring-2 ring-[#0F172A] group-data-[collapsible=icon]:block" />
+                                            <span className="pointer-events-none absolute top-2 right-2.5 hidden size-2 rounded-full bg-[#E11D48] ring-2 ring-[#0F172A] group-data-[collapsible=icon]:block" />
                                         </>
                                     )}
                                 </SidebarMenuItem>
@@ -255,9 +365,16 @@ export function AppSidebar() {
                 </SidebarGroup>
             </SidebarContent>
 
-            <SidebarSeparator className="bg-slate-800/80" />
+            {/* BOTTOM DIVIDER + SETTING (Sesuai Lo-Fi: Garis Kuning di Dalam Sidebar) */}
+            <div
+                role="separator"
+                aria-orientation="horizontal"
+                className="px-4 group-data-[collapsible=icon]:px-3"
+            >
+                <div className="h-[1.5px] w-full rounded-full bg-[#E2A829]" />
+            </div>
 
-            <SidebarFooter className="p-2.5">
+            <SidebarFooter className="px-3 py-3 group-data-[collapsible=icon]:px-2">
                 <NavUser />
             </SidebarFooter>
         </Sidebar>

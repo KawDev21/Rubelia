@@ -30,7 +30,7 @@ export default function Login({ status }: Props) {
             >
                 {({ processing, errors }) => (
                     <>
-                        <div className="grid gap-1.5">
+                        <div className="grid gap-2">
                             <Label
                                 htmlFor="email"
                                 className="text-sm font-semibold text-[#0F172A]"
@@ -45,13 +45,13 @@ export default function Login({ status }: Props) {
                                 autoFocus
                                 tabIndex={1}
                                 autoComplete="email"
-                                placeholder="Contoh: R26110001@rubelia.com"
-                                className="h-11 font-mono text-base sm:text-sm"
+                                placeholder="R26110001@rubelia.com"
+                                className="h-11 rounded-xl font-mono text-base sm:text-sm"
                             />
                             <InputError message={errors.email} />
                         </div>
 
-                        <div className="grid gap-1.5">
+                        <div className="grid gap-2">
                             <Label
                                 htmlFor="password"
                                 className="text-sm font-semibold text-[#0F172A]"
@@ -64,18 +64,20 @@ export default function Login({ status }: Props) {
                                 required
                                 tabIndex={2}
                                 autoComplete="current-password"
-                                placeholder="Password awal: ddmmyyyy tanggal lahir"
-                                className="h-11 text-base sm:text-sm"
+                                placeholder="Contoh: 18032012"
+                                className="h-11 rounded-xl text-base sm:text-sm"
                             />
-                            <p className="text-xs text-[#64748B]">
-                                Password awal menggunakan tanggal lahir (
-                                <span className="font-mono">ddmmyyyy</span>) dan
-                                dapat diganti setelah masuk.
+                            <p className="text-xs leading-relaxed text-[#64748B]">
+                                Password awal menggunakan tanggal lahir format{' '}
+                                <span className="font-mono font-semibold text-[#334155]">
+                                    ddmmyyyy
+                                </span>{' '}
+                                dan dapat diubah setelah masuk.
                             </p>
                             <InputError message={errors.password} />
                         </div>
 
-                        <div className="flex items-center space-x-2.5">
+                        <div className="flex min-h-[28px] items-center gap-2.5">
                             <Checkbox
                                 id="remember"
                                 name="remember"
@@ -83,7 +85,7 @@ export default function Login({ status }: Props) {
                             />
                             <Label
                                 htmlFor="remember"
-                                className="text-sm text-[#475569]"
+                                className="cursor-pointer text-sm font-medium text-[#475569]"
                             >
                                 Tetap masuk di perangkat ini
                             </Label>
@@ -91,7 +93,7 @@ export default function Login({ status }: Props) {
 
                         <Button
                             type="submit"
-                            className="mt-1 h-11 w-full bg-[#E2A829] font-semibold text-[#0F172A] transition-transform hover:bg-[#CA8A04] active:translate-y-[1px]"
+                            className="h-12 w-full rounded-xl bg-[#E2A829] text-sm font-bold text-[#0F172A] transition-transform hover:bg-[#CA8A04] active:scale-[0.99]"
                             tabIndex={4}
                             disabled={processing}
                             data-test="login-button"
@@ -101,10 +103,10 @@ export default function Login({ status }: Props) {
                                 : 'Masuk ke Portal Rubelia'}
                         </Button>
 
-                        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-xs leading-relaxed text-[#475569]">
+                        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-xs leading-relaxed text-[#475569]">
                             Belum memiliki akun atau lupa password? Silakan
-                            hubungi langsung petugas Admin di lokasi Bimbingan
-                            Belajar Rubelia.
+                            hubungi petugas Admin di lokasi Bimbingan Belajar
+                            Rubelia.
                         </div>
                     </>
                 )}

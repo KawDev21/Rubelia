@@ -21,7 +21,17 @@ class Student extends Model
         'guardian_phone',
         'school_name',
         'address',
+        'street_address',
+        'village',
+        'district',
+        'postal_code',
+        'student_phone',
+        'student_email',
         'enrolled_at',
+        'entry_period',
+        'gender',
+        'religion',
+        'birth_place',
     ];
 
     protected function casts(): array

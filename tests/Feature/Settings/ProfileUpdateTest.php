@@ -1,6 +1,10 @@
 <?php
 
+use App\Models\EducationLevel;
+use App\Models\Student;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 test('profile page is displayed', function () {
     $user = User::factory()->create();
@@ -123,4 +127,77 @@ test('correct password must be provided to delete account', function () {
         ->assertRedirect(route('profile.edit'));
 
     expect($user->fresh())->not->toBeNull();
+});
+
+test('student can update full biodata, optional contacts, and upload profile photo', function () {
+    Storage::fake('public');
+
+    $level = EducationLevel::query()->create([
+        'name' => 'SMP',
+        'slug' => 'smp',
+        'monthly_fee' => 325000,
+        'sort_order' => 3,
+    ]);
+
+    $user = User::factory()->create([
+        'name' => 'Alya Maharani',
+        'email' => 'r26110001@rubelia.com',
+        'role' => 'student',
+    ]);
+
+    $student = Student::query()->create([
+        'user_id' => $user->id,
+        'student_code' => 'R26110001',
+        'education_level_id' => $level->id,
+        'guardian_name' => 'Hendra Wijaya',
+        'guardian_phone' => '081299001122',
+        'enrolled_at' => '2026-11-01',
+    ]);
+
+    $photo = UploadedFile::fake()->image('avatar.jpg', 300, 300);
+
+    $response = $this
+        ->actingAs($user)
+        ->post(route('profile.update.post'), [
+            '_method' => 'patch',
+            'name' => 'Alya Maharani Putri',
+            'student_code' => 'R26110001',
+            'education_level_id' => $level->id,
+            'entry_period' => 'November 2026',
+            'gender' => 'Perempuan',
+            'religion' => 'Islam',
+            'birth_place' => 'Bekasi',
+            'birth_date' => '2012-03-18',
+            'street_address' => 'Jl. Melati No. 12',
+            'village' => 'Harapan Mulya',
+            'district' => 'Medan Satria',
+            'postal_code' => '17143',
+            'student_phone' => '',
+            'student_email' => '',
+            'guardian_name' => 'Hendra Wijaya',
+            'guardian_phone' => '081299001122',
+            'avatar' => $photo,
+        ]);
+
+    $response
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('profile.edit'));
+
+    $user->refresh();
+    $student->refresh();
+
+    expect($user->name)->toBe('Alya Maharani Putri');
+    expect($user->email)->toBe('r26110001@rubelia.com');
+    expect($user->avatar_path)->not->toBeNull();
+    Storage::disk('public')->assertExists($user->avatar_path);
+
+    expect($student->gender)->toBe('Perempuan');
+    expect($student->religion)->toBe('Islam');
+    expect($student->birth_place)->toBe('Bekasi');
+    expect($student->street_address)->toBe('Jl. Melati No. 12');
+    expect($student->village)->toBe('Harapan Mulya');
+    expect($student->district)->toBe('Medan Satria');
+    expect($student->postal_code)->toBe('17143');
+    expect($student->student_phone)->toBeNull();
+    expect($student->student_email)->toBeNull();
 });

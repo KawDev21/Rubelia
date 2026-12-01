@@ -97,7 +97,7 @@ export default function StudentInvoices({
                     </p>
                 </div>
 
-                <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
+                <div className="grid items-start gap-6 lg:grid-cols-[1.35fr_1fr]">
                     <div className="space-y-6">
                         <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
                             <div className="mb-4 flex items-center justify-between">
@@ -289,7 +289,7 @@ export default function StudentInvoices({
                     <div>
                         <form
                             onSubmit={submitPayment}
-                            className="sticky top-20 space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6"
+                            className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6 lg:sticky lg:top-24"
                         >
                             <h2 className="font-display text-lg font-bold text-[#0F172A]">
                                 Konfirmasi & Kirim Bukti Transfer
