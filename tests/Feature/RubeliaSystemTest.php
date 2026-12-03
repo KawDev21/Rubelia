@@ -5,6 +5,7 @@ use App\Models\ClassSession;
 use App\Models\EducationLevel;
 use App\Models\Invoice;
 use App\Models\MentorEvaluation;
+use App\Models\MentorLeaveRequest;
 use App\Models\MentorProfile;
 use App\Models\Payment;
 use App\Models\Setting;
@@ -95,7 +96,7 @@ test('monthly billing trigger handles both normal 28th and Sunday 28th shifted t
         ->and($billing->isBillingTriggerDate(Carbon::parse('2026-06-28')))->toBeFalse();
 });
 
-test('mentor GPS attendance rejects far coordinates and triggers Fonnte WA only for alpha students', function () {
+test('mentor attendance saves without GPS coordinates and triggers Fonnte WA only for alpha students', function () {
     Http::fake([
         'https://api.fonnte.com/send' => Http::response(['status' => true], 200),
     ]);
@@ -140,29 +141,10 @@ test('mentor GPS attendance rejects far coordinates and triggers Fonnte WA only 
         'enrolled_at' => now()->toDateString(),
     ]);
 
-    // 1. Far away (~1.5km) -> rejected
     $this->actingAs($mentor)
         ->post(route('rubelia.attendance.store'), [
             'study_class_id' => $class->id,
             'session_date' => '2026-11-25',
-            'latitude' => -6.2150000,
-            'longitude' => 106.8166660,
-            'attendances' => [
-                ['student_id' => $s1->id, 'status' => 'hadir'],
-                ['student_id' => $s2->id, 'status' => 'alpha'],
-            ],
-        ])
-        ->assertSessionHasErrors('latitude');
-
-    expect(ClassSession::query()->count())->toBe(0);
-
-    // 2. Within 75m radius -> accepted, fee recorded, WA sent ONLY to Wali 2 (alpha)
-    $this->actingAs($mentor)
-        ->post(route('rubelia.attendance.store'), [
-            'study_class_id' => $class->id,
-            'session_date' => '2026-11-25',
-            'latitude' => -6.2001000,
-            'longitude' => 106.8166660,
             'topic_notes' => 'Pecahan campuran',
             'attendances' => [
                 ['student_id' => $s1->id, 'status' => 'izin'],
@@ -172,7 +154,8 @@ test('mentor GPS attendance rejects far coordinates and triggers Fonnte WA only 
         ->assertSessionHasNoErrors();
 
     $session = ClassSession::query()->firstOrFail();
-    expect($session->mentor_fee_amount)->toBe(55000);
+    expect($session->topic_notes)->toBe('Pecahan campuran')
+        ->and($session->is_location_valid)->toBeFalse();
 
     Http::assertSentCount(1);
     Http::assertSent(fn ($req) => $req['target'] === '0822222222');
@@ -284,4 +267,201 @@ test('annual mentor evaluation is readable by owner and admin but forbidden to m
     $this->actingAs($mentor)->get(route('rubelia.evaluations.index'))->assertForbidden();
     $this->actingAs($master)->get(route('rubelia.evaluations.index'))->assertOk();
     $this->actingAs($master)->get('/exports/mentor-evaluations/excel?year=2026')->assertOk();
+});
+
+test('mentor can submit separate izin, multi-day cuti, and ganti_jadwal requests with distinct review rules', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $mentor = User::factory()->create(['role' => 'mentor', 'name' => 'Mentor Utama']);
+    $subMentor = User::factory()->create(['role' => 'mentor', 'name' => 'Mentor Pengganti']);
+    MentorProfile::query()->create(['user_id' => $subMentor->id, 'fee_per_session' => 45000]);
+
+    $level = EducationLevel::query()->create([
+        'name' => 'SMP',
+        'slug' => 'smp-leave',
+        'monthly_fee' => 325000,
+        'default_mentor_fee' => 45000,
+    ]);
+
+    $class = StudyClass::query()->create([
+        'education_level_id' => $level->id,
+        'mentor_id' => $mentor->id,
+        'name' => 'SMP Reguler 1',
+        'days' => ['Senin', 'Rabu'],
+        'session_number' => 4,
+        'start_time' => '16:00',
+        'end_time' => '17:30',
+        'quota' => 12,
+    ]);
+
+    $studentUser = User::factory()->create(['role' => 'student']);
+    $student = Student::query()->create([
+        'user_id' => $studentUser->id,
+        'student_code' => 'R26120001',
+        'education_level_id' => $level->id,
+        'guardian_name' => 'Wali Murid',
+        'guardian_phone' => '081233334444',
+        'enrolled_at' => now()->toDateString(),
+    ]);
+
+    // 3 halaman terpisah Mentor dapat diakses
+    $this->actingAs($mentor)->get(route('rubelia.mentor.izin'))->assertOk();
+    $this->actingAs($mentor)->get(route('rubelia.mentor.cuti'))->assertOk();
+    $this->actingAs($mentor)->get(route('rubelia.mentor.reschedule'))->assertOk();
+
+    $startCuti = now()->addDays(2)->toDateString();
+    $midCuti = now()->addDays(3)->toDateString();
+    $endCuti = now()->addDays(5)->toDateString();
+
+    // 1. Pengajuan Cuti (semua kelas aktif mentor, rentang tanggal)
+    $this->actingAs($mentor)
+        ->post(route('rubelia.schedule-requests.mentor.store'), [
+            'category' => 'cuti',
+            'study_class_id' => 'all',
+            'session_date' => $startCuti,
+            'end_date' => $endCuti,
+            'reason' => 'Pelaksanaan KKN kampus',
+        ])
+        ->assertSessionHasNoErrors();
+
+    $cutiReq = MentorLeaveRequest::query()->where('category', 'cuti')->firstOrFail();
+
+    // Cuti wajib memilih pengajar pengganti saat ACC
+    $this->actingAs($admin)
+        ->post(route('rubelia.schedule-requests.mentor.review', $cutiReq), [
+            'decision' => 'approved',
+        ])
+        ->assertSessionHasErrors('substitute_user_id');
+
+    $this->actingAs($admin)
+        ->post(route('rubelia.schedule-requests.mentor.review', $cutiReq), [
+            'decision' => 'approved',
+            'substitute_user_id' => $subMentor->id,
+        ])
+        ->assertSessionHasNoErrors();
+
+    // Mentor pengganti dapat mengabsen di tanggal tengah masa cuti
+    $this->actingAs($subMentor)
+        ->post(route('rubelia.attendance.store'), [
+            'study_class_id' => $class->id,
+            'session_date' => $midCuti,
+            'attendances' => [
+                ['student_id' => $student->id, 'status' => 'hadir'],
+            ],
+        ])
+        ->assertSessionHasNoErrors();
+
+    // 2. Pengajuan Ganti Jadwal (ACC tanpa wajib mentor pengganti)
+    $origDate = now()->addDays(7)->toDateString();
+    $newDate = now()->addDays(8)->toDateString();
+
+    $this->actingAs($mentor)
+        ->post(route('rubelia.schedule-requests.mentor.store'), [
+            'category' => 'ganti_jadwal',
+            'study_class_id' => $class->id,
+            'session_date' => $origDate,
+            'reschedule_date' => $newDate,
+            'reschedule_start_time' => '09:00',
+            'reschedule_end_time' => '10:30',
+            'reason' => 'Bentrok ujian praktikum sore',
+        ])
+        ->assertSessionHasNoErrors();
+
+    $rescheduleReq = MentorLeaveRequest::query()->where('category', 'ganti_jadwal')->firstOrFail();
+
+    $this->actingAs($admin)
+        ->post(route('rubelia.schedule-requests.mentor.review', $rescheduleReq), [
+            'decision' => 'approved',
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($rescheduleReq->fresh()->status)->toBe('approved')
+        ->and($rescheduleReq->fresh()->substitute_user_id)->toBeNull();
+});
+
+test('mentor coordinate attendance validates against Rubelia coordinates and requires separate check-in per session', function () {
+    $dayMap = [
+        0 => 'Minggu', 1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu',
+        4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu',
+    ];
+    $todayName = $dayMap[now()->dayOfWeek];
+
+    $mentor = User::factory()->create(['role' => 'mentor']);
+    MentorProfile::query()->create(['user_id' => $mentor->id, 'fee_per_session' => 55000]);
+
+    $level = EducationLevel::query()->create([
+        'name' => 'SMA/SMK',
+        'slug' => 'sma-gps',
+        'monthly_fee' => 400000,
+        'default_mentor_fee' => 50000,
+    ]);
+
+    // Mentor mengajar 2 sesi berbeda di hari yang sama
+    $session1 = StudyClass::query()->create([
+        'education_level_id' => $level->id,
+        'mentor_id' => $mentor->id,
+        'name' => 'SMA Sesi Pagi',
+        'days' => [$todayName],
+        'session_number' => 1,
+        'start_time' => '09:00',
+        'end_time' => '10:30',
+        'quota' => 10,
+    ]);
+
+    $session2 = StudyClass::query()->create([
+        'education_level_id' => $level->id,
+        'mentor_id' => $mentor->id,
+        'name' => 'SMA Sesi Sore',
+        'days' => [$todayName],
+        'session_number' => 5,
+        'start_time' => '16:00',
+        'end_time' => '17:30',
+        'quota' => 10,
+    ]);
+
+    // 1. Koordinat jauh dari Rubelia (>75m) ditolak
+    $this->actingAs($mentor)
+        ->post(route('rubelia.mentor-attendance.store'), [
+            'study_class_id' => $session1->id,
+            'latitude' => -6.2150000,
+            'longitude' => 106.8166660,
+        ])
+        ->assertSessionHasErrors('latitude');
+
+    // 2. Absen Sesi 1 di titik koordinat Rubelia berhasil, namun Sesi 2 masih belum terabsen
+    $this->actingAs($mentor)
+        ->post(route('rubelia.mentor-attendance.store'), [
+            'study_class_id' => $session1->id,
+            'latitude' => -6.2000500,
+            'longitude' => 106.8166660,
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect(ClassSession::query()->where('study_class_id', $session1->id)->where('is_location_valid', true)->exists())->toBeTrue()
+        ->and(ClassSession::query()->where('study_class_id', $session2->id)->where('is_location_valid', true)->exists())->toBeFalse();
+
+    // Duplikasi absen pada Sesi 1 ditolak
+    $this->actingAs($mentor)
+        ->post(route('rubelia.mentor-attendance.store'), [
+            'study_class_id' => $session1->id,
+            'latitude' => -6.2000500,
+            'longitude' => 106.8166660,
+        ])
+        ->assertSessionHasErrors('study_class_id');
+
+    // 3. Mentor wajib absen lagi secara terpisah untuk Sesi 2
+    $this->actingAs($mentor)
+        ->post(route('rubelia.mentor-attendance.store'), [
+            'study_class_id' => $session2->id,
+            'latitude' => -6.2000500,
+            'longitude' => 106.8166660,
+        ])
+        ->assertSessionHasNoErrors();
+
+    $validSessions = ClassSession::query()
+        ->where('taught_by_user_id', $mentor->id)
+        ->where('is_location_valid', true)
+        ->get();
+
+    expect($validSessions)->toHaveCount(2)
+        ->and((int) $validSessions->sum('mentor_fee_amount'))->toBe(110000);
 });

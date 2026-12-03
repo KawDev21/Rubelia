@@ -59,12 +59,12 @@ export default function SystemSettings({ settings, levels }: Props) {
                     office_lng: pos.coords.longitude.toFixed(7),
                 }));
                 toast.success(
-                    'Titik koordinat gedung berhasil diambil dari lokasi Anda saat ini.',
+                    'Titik koordinat Rubelia berhasil diambil dari posisi Anda saat ini.',
                 );
             },
             () =>
                 toast.error(
-                    'Gagal mengambil titik GPS. Pastikan izin lokasi browser diaktifkan.',
+                    'Gagal membaca titik koordinat. Pastikan izin lokasi browser aktif.',
                 ),
             { enableHighAccuracy: true },
         );
@@ -86,9 +86,9 @@ export default function SystemSettings({ settings, levels }: Props) {
                             Pengaturan Sistem & Tarif Rubelia
                         </h1>
                         <p className="mt-1 text-sm text-[#475569]">
-                            Atur harga SPP per jenjang, titik koordinat GPS
-                            gedung, rekening transfer, WhatsApp Fonnte, dan
-                            periode evaluasi.
+                            Atur harga SPP per jenjang, titik koordinat lokasi
+                            Rubelia untuk absensi mentor per sesi, rekening
+                            transfer, dan WhatsApp Fonnte.
                         </p>
                     </div>
                     <Button
@@ -173,18 +173,19 @@ export default function SystemSettings({ settings, levels }: Props) {
                     </section>
 
                     <section className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                             <h2 className="font-display text-lg font-bold text-[#0F172A]">
-                                2. Titik Koordinat GPS Gedung & Aturan Kelas
+                                2. Titik Koordinat Rubelia (Absensi Mentor)
                             </h2>
                             <Button
                                 type="button"
                                 variant="outline"
                                 size="sm"
                                 onClick={captureCurrentLocation}
+                                className="rounded-xl"
                             >
                                 <LocateFixed className="mr-1.5 size-3.5" />
-                                Ambil GPS Saat Ini
+                                Ambil Koordinat Saat Ini
                             </Button>
                         </div>
 
@@ -216,7 +217,7 @@ export default function SystemSettings({ settings, levels }: Props) {
                                 />
                             </div>
                             <div>
-                                <Label>Latitude Gedung</Label>
+                                <Label>Latitude Rubelia</Label>
                                 <Input
                                     value={form.data.office_lat}
                                     onChange={(e) =>
@@ -230,7 +231,7 @@ export default function SystemSettings({ settings, levels }: Props) {
                                 <InputError message={form.errors.office_lat} />
                             </div>
                             <div>
-                                <Label>Longitude Gedung</Label>
+                                <Label>Longitude Rubelia</Label>
                                 <Input
                                     value={form.data.office_lng}
                                     onChange={(e) =>
@@ -244,7 +245,7 @@ export default function SystemSettings({ settings, levels }: Props) {
                                 <InputError message={form.errors.office_lng} />
                             </div>
                             <div>
-                                <Label>Radius Absen Valid (Meter)</Label>
+                                <Label>Radius Absen Mentor (Meter)</Label>
                                 <Input
                                     type="number"
                                     value={form.data.office_radius_meters}
@@ -273,7 +274,7 @@ export default function SystemSettings({ settings, levels }: Props) {
                             </div>
                             <div className="sm:col-span-2">
                                 <Label>
-                                    Batas Maksimal Pindah Kelas Murid per Tahun
+                                    Batas Pindah Kelas Murid per Tahun
                                 </Label>
                                 <Input
                                     type="number"

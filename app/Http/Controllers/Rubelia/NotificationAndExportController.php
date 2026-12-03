@@ -252,6 +252,7 @@ class NotificationAndExportController extends Controller
 
         $items = ClassSession::query()
             ->with(['studyClass', 'teacher'])
+            ->where('is_location_valid', true)
             ->when($user->isMentor(), fn ($q) => $q->where('taught_by_user_id', $user->id))
             ->when($month !== '', fn ($q) => $q->where('session_date', 'like', $month.'%'))
             ->latest('session_date')
@@ -259,14 +260,14 @@ class NotificationAndExportController extends Controller
 
         return [
             'Rekap Kehadiran & Kinerja Sesi Mentor'.($month !== '' ? " ({$month})" : ''),
-            ['Tanggal', 'Mentor', 'Kelas', 'Sesi', 'Jadwal', 'Jam Absen', 'Jarak GPS (m)', 'Telat (menit)', 'Fee Sesi (Rp)'],
+            ['Tanggal', 'Mentor', 'Kelas', 'Sesi', 'Jadwal', 'Jam Absen', 'Jarak Koordinat (m)', 'Telat (menit)', 'Fee Sesi (Rp)'],
             $items->map(fn (ClassSession $s) => [
                 $s->session_date->format('d-m-Y'),
                 $s->teacher->name,
                 $s->studyClass->name,
                 'Sesi '.$s->session_number,
                 $s->scheduled_start_time,
-                $s->checked_in_at->format('H:i:s'),
+                ($s->mentor_checked_in_at ?? $s->checked_in_at)->format('H:i:s'),
                 $s->distance_meters,
                 $s->late_minutes,
                 $s->mentor_fee_amount,

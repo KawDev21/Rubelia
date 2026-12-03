@@ -18,7 +18,7 @@ export default function Login({ status }: Props) {
             <Head title="Masuk Akun Rubelia" />
 
             {status && (
-                <div className="mb-4 rounded-xl border border-emerald-200 bg-[#ECFDF5] px-3.5 py-2.5 text-sm font-medium text-[#047857]">
+                <div className="mb-3.5 rounded-xl border border-emerald-200 bg-[#ECFDF5] px-3.5 py-2.5 text-xs font-medium text-[#047857] sm:mb-4 sm:text-sm">
                     {status}
                 </div>
             )}
@@ -26,16 +26,16 @@ export default function Login({ status }: Props) {
             <Form
                 {...store.form()}
                 resetOnSuccess={['password']}
-                className="flex flex-col gap-5"
+                className="flex flex-col gap-3.5 sm:gap-4"
             >
                 {({ processing, errors }) => (
                     <>
-                        <div className="grid gap-2">
+                        <div className="grid gap-1.5">
                             <Label
                                 htmlFor="email"
-                                className="text-sm font-semibold text-[#0F172A]"
+                                className="text-[12.5px] font-semibold text-[#0F172A] sm:text-[13px]"
                             >
-                                Email Akun Rubelia
+                                Email
                             </Label>
                             <Input
                                 id="email"
@@ -45,16 +45,16 @@ export default function Login({ status }: Props) {
                                 autoFocus
                                 tabIndex={1}
                                 autoComplete="email"
-                                placeholder="R26110001@rubelia.com"
-                                className="h-11 rounded-xl font-mono text-base sm:text-sm"
+                                placeholder="Contoh NIM@rubelia.com"
+                                className="h-11 rounded-[11px] border-[#CBD5E1] px-3.5 text-base shadow-none placeholder:font-sans placeholder:text-[13px] placeholder:text-[#94A3B8] sm:rounded-xl sm:text-[13.5px]"
                             />
                             <InputError message={errors.email} />
                         </div>
 
-                        <div className="grid gap-2">
+                        <div className="grid gap-1.5">
                             <Label
                                 htmlFor="password"
-                                className="text-sm font-semibold text-[#0F172A]"
+                                className="text-[12.5px] font-semibold text-[#0F172A] sm:text-[13px]"
                             >
                                 Password
                             </Label>
@@ -64,28 +64,22 @@ export default function Login({ status }: Props) {
                                 required
                                 tabIndex={2}
                                 autoComplete="current-password"
-                                placeholder="Contoh: 18032012"
-                                className="h-11 rounded-xl text-base sm:text-sm"
+                                placeholder="Masukkan kata sandi anda"
+                                className="h-11 rounded-[11px] border-[#CBD5E1] pl-3.5 text-base shadow-none placeholder:text-[13px] placeholder:text-[#94A3B8] sm:rounded-xl sm:text-[13.5px]"
                             />
-                            <p className="text-xs leading-relaxed text-[#64748B]">
-                                Password awal menggunakan tanggal lahir format{' '}
-                                <span className="font-mono font-semibold text-[#334155]">
-                                    ddmmyyyy
-                                </span>{' '}
-                                dan dapat diubah setelah masuk.
-                            </p>
                             <InputError message={errors.password} />
                         </div>
 
-                        <div className="flex min-h-[28px] items-center gap-2.5">
+                        <div className="flex min-h-[32px] items-center gap-2.5">
                             <Checkbox
                                 id="remember"
                                 name="remember"
                                 tabIndex={3}
+                                className="size-4 rounded-[5px] border-[#CBD5E1]"
                             />
                             <Label
                                 htmlFor="remember"
-                                className="cursor-pointer text-sm font-medium text-[#475569]"
+                                className="cursor-pointer py-1 text-[12.5px] font-medium text-[#334155] sm:text-[13px]"
                             >
                                 Tetap masuk di perangkat ini
                             </Label>
@@ -93,7 +87,7 @@ export default function Login({ status }: Props) {
 
                         <Button
                             type="submit"
-                            className="h-12 w-full rounded-xl bg-[#E2A829] text-sm font-bold text-[#0F172A] transition-transform hover:bg-[#CA8A04] active:scale-[0.99]"
+                            className="h-11 w-full rounded-[11px] bg-[#E2A829] text-[13px] font-semibold text-[#0F172A] shadow-none transition-transform hover:bg-[#CA8A04] active:scale-[0.99] sm:rounded-xl sm:text-[13.5px]"
                             tabIndex={4}
                             disabled={processing}
                             data-test="login-button"
@@ -103,7 +97,7 @@ export default function Login({ status }: Props) {
                                 : 'Masuk ke Portal Rubelia'}
                         </Button>
 
-                        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-xs leading-relaxed text-[#475569]">
+                        <div className="rounded-[11px] border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-[11px] leading-[1.55] text-[#475569] sm:rounded-xl sm:py-3 sm:text-[11.5px]">
                             Belum memiliki akun atau lupa password? Silakan
                             hubungi petugas Admin di lokasi Bimbingan Belajar
                             Rubelia.

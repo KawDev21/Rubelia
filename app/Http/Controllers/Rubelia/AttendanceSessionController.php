@@ -16,7 +16,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -58,9 +57,8 @@ class AttendanceSessionController extends Controller
         }
 
         $substituteClassIds = MentorLeaveRequest::query()
+            ->activeAbsenceOn($date)
             ->where('substitute_user_id', $user->id)
-            ->where('status', 'approved')
-            ->whereDate('session_date', $date)
             ->pluck('study_class_id')
             ->all();
 
@@ -126,7 +124,6 @@ class AttendanceSessionController extends Controller
                     'session' => $existingSession ? [
                         'id' => $existingSession->id,
                         'checked_in_at' => $existingSession->checked_in_at->format('H:i:s'),
-                        'distance_meters' => $existingSession->distance_meters,
                         'late_minutes' => $existingSession->late_minutes,
                         'taught_by' => $existingSession->teacher->name,
                         'topic_notes' => $existingSession->topic_notes,
@@ -165,13 +162,7 @@ class AttendanceSessionController extends Controller
             'date' => $date,
             'selectedClassId' => $selectedClassId,
             'canTeach' => $user->isMentor() || $user->isMaster(),
-            'geoConfig' => [
-                'officeName' => Setting::getValue('office_name', 'Rubelia'),
-                'officeLat' => (float) Setting::getValue('office_lat', '-6.2000000'),
-                'officeLng' => (float) Setting::getValue('office_lng', '106.8166660'),
-                'maxRadiusMeters' => (int) Setting::getValue('office_radius_meters', '75'),
-                'lateToleranceMinutes' => (int) Setting::getValue('late_tolerance_minutes', '5'),
-            ],
+            'lateToleranceMinutes' => (int) Setting::getValue('late_tolerance_minutes', '5'),
             'classes' => $classes->map(fn (StudyClass $c) => [
                 'id' => $c->id,
                 'name' => $c->name,
@@ -197,8 +188,6 @@ class AttendanceSessionController extends Controller
         $validated = $request->validate([
             'study_class_id' => ['required', 'exists:study_classes,id'],
             'session_date' => ['required', 'date'],
-            'latitude' => ['required', 'numeric', 'between:-90,90'],
-            'longitude' => ['required', 'numeric', 'between:-180,180'],
             'topic_notes' => ['nullable', 'string', 'max:1000'],
             'attendances' => ['required', 'array'],
             'attendances.*.student_id' => ['required', 'exists:students,id'],
@@ -211,48 +200,31 @@ class AttendanceSessionController extends Controller
         if ($user->isMentor()) {
             $isAssigned = $studyClass->mentor_id === $user->id
                 || MentorLeaveRequest::query()
+                    ->activeAbsenceOn($validated['session_date'])
                     ->where('study_class_id', $studyClass->id)
                     ->where('substitute_user_id', $user->id)
-                    ->where('status', 'approved')
-                    ->whereDate('session_date', $validated['session_date'])
                     ->exists();
 
             abort_unless($isAssigned, 403, 'Anda tidak terdaftar sebagai pengajar sesi ini.');
         }
 
-        $officeLat = (float) Setting::getValue('office_lat', '-6.2000000');
-        $officeLng = (float) Setting::getValue('office_lng', '106.8166660');
-        $maxRadius = (int) Setting::getValue('office_radius_meters', '75');
         $tolerance = (int) Setting::getValue('late_tolerance_minutes', '5');
-
-        $distance = $geo->distanceMeters($officeLat, $officeLng, (float) $validated['latitude'], (float) $validated['longitude']);
 
         $existingSession = ClassSession::query()
             ->where('study_class_id', $studyClass->id)
             ->whereDate('session_date', $validated['session_date'])
             ->first();
 
-        if (! $existingSession && $user->isMentor() && $distance > $maxRadius) {
-            throw ValidationException::withMessages([
-                'latitude' => "Absen tidak valid: posisi Anda berjarak {$distance} meter dari gedung Rubelia (batas maksimal {$maxRadius} meter). Anda harus berada di lokasi Rubelia agar tercatat hadir.",
-            ]);
-        }
-
         $alphaToNotify = [];
 
-        DB::transaction(function () use ($validated, $user, $studyClass, $existingSession, $distance, $tolerance, $geo, &$alphaToNotify) {
+        DB::transaction(function () use ($validated, $user, $studyClass, $existingSession, $tolerance, $geo, &$alphaToNotify) {
             $now = now();
 
             if (! $existingSession) {
-                $lateMinutes = Carbon::parse($validated['session_date'])->isToday()
+                $isMasterDirect = $user->isMaster();
+                $lateMinutes = ($isMasterDirect && Carbon::parse($validated['session_date'])->isToday())
                     ? $geo->calculateLateMinutes($studyClass->start_time, $now, $tolerance)
                     : 0;
-
-                $fee = 0;
-                if ($user->isMentor()) {
-                    $fee = $user->mentorProfile?->fee_per_session
-                        ?: $studyClass->educationLevel->default_mentor_fee;
-                }
 
                 $session = ClassSession::query()->create([
                     'study_class_id' => $studyClass->id,
@@ -262,12 +234,13 @@ class AttendanceSessionController extends Controller
                     'taught_by_user_id' => $user->id,
                     'is_substitute' => $studyClass->mentor_id !== $user->id,
                     'checked_in_at' => $now,
-                    'latitude' => $validated['latitude'],
-                    'longitude' => $validated['longitude'],
-                    'distance_meters' => $distance,
-                    'is_location_valid' => true,
+                    'mentor_checked_in_at' => $isMasterDirect ? $now : null,
+                    'latitude' => 0,
+                    'longitude' => 0,
+                    'distance_meters' => 0,
+                    'is_location_valid' => $isMasterDirect,
                     'late_minutes' => $lateMinutes,
-                    'mentor_fee_amount' => $fee,
+                    'mentor_fee_amount' => 0,
                     'topic_notes' => $validated['topic_notes'] ?? null,
                 ]);
             } else {

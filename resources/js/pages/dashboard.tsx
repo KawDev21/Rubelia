@@ -11,7 +11,7 @@ import {
     FileClock,
     GraduationCap,
     HeartPulse,
-    MapPin,
+    MapPinCheckInside,
     MessageSquareText,
     UserPlus,
     Users,
@@ -806,15 +806,27 @@ export default function Dashboard({
                     )}
 
                     {roleView === 'mentor' && (
-                        <Button
-                            asChild
-                            className="h-11 w-full rounded-xl bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04] sm:w-auto"
-                        >
-                            <Link href="/attendance">
-                                <MapPin className="mr-1.5 size-4" />
-                                Absen GPS Sesi Sekarang
-                            </Link>
-                        </Button>
+                        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                            <Button
+                                asChild
+                                className="h-11 rounded-xl bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                            >
+                                <Link href="/mentor-attendance">
+                                    <MapPinCheckInside className="mr-1.5 size-4" />
+                                    Absen Hadir Mentor
+                                </Link>
+                            </Button>
+                            <Button
+                                asChild
+                                variant="outline"
+                                className="h-11 rounded-xl"
+                            >
+                                <Link href="/attendance">
+                                    <ClipboardCheck className="mr-1.5 size-4" />
+                                    Absen Murid
+                                </Link>
+                            </Button>
+                        </div>
                     )}
                 </section>
 
@@ -912,14 +924,14 @@ export default function Dashboard({
                                         </h2>
                                         <p className="text-xs text-[#64748B]">
                                             Pantau keterlaksanaan sesi dan
-                                            ketepatan waktu absen GPS mentor
+                                            ketepatan waktu absen mentor
                                         </p>
                                     </div>
                                     <Link
-                                        href="/attendance"
+                                        href="/mentor-attendance"
                                         className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F172A] hover:underline"
                                     >
-                                        Buka Absensi{' '}
+                                        Pantau Absen Mentor{' '}
                                         <ArrowRight className="size-3.5" />
                                     </Link>
                                 </div>
@@ -1038,8 +1050,9 @@ export default function Dashboard({
                                 Sesi Mengajar Anda Hari Ini
                             </h2>
                             <p className="mt-0.5 mb-4 text-xs text-[#64748B]">
-                                Pastikan Anda berada di area gedung Rubelia saat
-                                melakukan check-in GPS setiap sesi
+                                Lakukan absensi kehadiran mentor di titik
+                                koordinat Rubelia pada setiap sesi, lalu isi
+                                daftar hadir murid
                             </p>
 
                             {mentorStats.todayClasses.length === 0 ? (
@@ -1079,24 +1092,37 @@ export default function Dashboard({
                                                     terdaftar
                                                 </p>
                                             </div>
-                                            <Button
-                                                asChild
-                                                size="sm"
-                                                className={`h-11 w-full rounded-xl sm:w-auto ${
-                                                    cls.checked_in
-                                                        ? 'bg-[#ECFDF5] font-semibold text-[#047857] hover:bg-[#D1FAE5]'
-                                                        : 'bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]'
-                                                }`}
-                                            >
-                                                <Link
-                                                    href={`/attendance?class_id=${cls.id}`}
+                                            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                                                <Button
+                                                    asChild
+                                                    size="sm"
+                                                    className={`h-10 rounded-xl ${
+                                                        cls.checked_in
+                                                            ? 'bg-[#ECFDF5] font-semibold text-[#047857] hover:bg-[#D1FAE5]'
+                                                            : 'bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]'
+                                                    }`}
                                                 >
-                                                    <ClipboardCheck className="mr-1.5 size-4" />
-                                                    {cls.checked_in
-                                                        ? 'Lihat / Edit Absen'
-                                                        : 'Absen GPS & Murid'}
-                                                </Link>
-                                            </Button>
+                                                    <Link href="/mentor-attendance">
+                                                        <MapPinCheckInside className="mr-1.5 size-4" />
+                                                        {cls.checked_in
+                                                            ? 'Sesi Sudah Absen'
+                                                            : `Absen Sesi ${cls.session_number}`}
+                                                    </Link>
+                                                </Button>
+                                                <Button
+                                                    asChild
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="h-10 rounded-xl"
+                                                >
+                                                    <Link
+                                                        href={`/attendance?class_id=${cls.id}`}
+                                                    >
+                                                        <ClipboardCheck className="mr-1.5 size-4" />
+                                                        Absen Murid
+                                                    </Link>
+                                                </Button>
+                                            </div>
                                         </div>
                                     ))}
                                 </div>

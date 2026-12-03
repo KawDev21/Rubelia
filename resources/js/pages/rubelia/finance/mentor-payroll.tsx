@@ -59,9 +59,9 @@ export default function MentorPayrollPage({
                             Rekap Fee Sesi & Kinerja Kehadiran Mentor
                         </h1>
                         <p className="text-sm text-[#475569]">
-                            Dihitung dari sesi mengajar berlokasi GPS valid
-                            beserta detail jam hadir dan keterlambatan sebagai
-                            bahan evaluasi Owner.
+                            Dihitung dari sesi mengajar yang telah diabsen
+                            mentor di titik koordinat lokasi Rubelia beserta
+                            detail jam hadir dan keterlambatan.
                         </p>
                     </div>
 
@@ -218,12 +218,7 @@ export default function MentorPayrollPage({
                                                                 {'->'}{' '}
                                                                 {
                                                                     d.checked_in_at
-                                                                }{' '}
-                                                                (
-                                                                {
-                                                                    d.distance_meters
                                                                 }
-                                                                m)
                                                             </p>
                                                             {d.late_minutes >
                                                                 0 && (
@@ -254,7 +249,8 @@ export default function MentorPayrollPage({
                                                                     Jam Absen
                                                                 </th>
                                                                 <th className="px-3 py-2">
-                                                                    Jarak GPS
+                                                                    Jarak
+                                                                    Koordinat
                                                                 </th>
                                                                 <th className="px-3 py-2 text-right">
                                                                     Fee Sesi

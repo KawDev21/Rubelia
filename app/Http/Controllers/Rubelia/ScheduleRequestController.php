@@ -13,13 +13,29 @@ use App\Services\WebPushService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class ScheduleRequestController extends Controller
 {
-    public function index(Request $request): Response
+    public function mentorIzin(Request $request): Response
+    {
+        return $this->renderMentorView($request, 'izin');
+    }
+
+    public function mentorCuti(Request $request): Response
+    {
+        return $this->renderMentorView($request, 'cuti');
+    }
+
+    public function mentorReschedule(Request $request): Response
+    {
+        return $this->renderMentorView($request, 'ganti_jadwal');
+    }
+
+    public function index(Request $request): Response|RedirectResponse
     {
         /** @var User $user */
         $user = $request->user();
@@ -84,34 +100,7 @@ class ScheduleRequestController extends Controller
         }
 
         if ($user->isMentor()) {
-            $myClasses = StudyClass::query()
-                ->with('educationLevel:id,name')
-                ->where('mentor_id', $user->id)
-                ->where('is_active', true)
-                ->orderBy('session_number')
-                ->get(['id', 'education_level_id', 'name', 'days', 'session_number', 'start_time', 'end_time']);
-
-            $myLeaveRequests = MentorLeaveRequest::query()
-                ->with(['studyClass:id,name,session_number,start_time,end_time', 'substitute:id,name,role'])
-                ->where('mentor_id', $user->id)
-                ->latest()
-                ->get();
-
-            $assignedSubstitutions = MentorLeaveRequest::query()
-                ->with(['mentor:id,name', 'studyClass:id,name,session_number,start_time,end_time'])
-                ->where('substitute_user_id', $user->id)
-                ->where('status', 'approved')
-                ->latest('session_date')
-                ->get();
-
-            return Inertia::render('rubelia/schedule-requests/index', [
-                'roleView' => 'mentor',
-                'mentorContext' => [
-                    'classes' => $myClasses,
-                    'leaveRequests' => $myLeaveRequests,
-                    'substitutions' => $assignedSubstitutions,
-                ],
-            ]);
+            return redirect()->route('rubelia.mentor.izin');
         }
 
         $studentRequests = StudentClassRequest::query()
@@ -150,6 +139,42 @@ class ScheduleRequestController extends Controller
                 'studentRequests' => $studentRequests,
                 'mentorRequests' => $mentorRequests,
                 'substituteCandidates' => $substituteCandidates,
+            ],
+        ]);
+    }
+
+    private function renderMentorView(Request $request, string $activeCategory): Response
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $myClasses = StudyClass::query()
+            ->with('educationLevel:id,name')
+            ->where('mentor_id', $user->id)
+            ->where('is_active', true)
+            ->orderBy('session_number')
+            ->get(['id', 'education_level_id', 'name', 'days', 'session_number', 'start_time', 'end_time']);
+
+        $myLeaveRequests = MentorLeaveRequest::query()
+            ->with(['studyClass:id,name,session_number,start_time,end_time', 'substitute:id,name,role'])
+            ->where('mentor_id', $user->id)
+            ->latest()
+            ->get();
+
+        $assignedSubstitutions = MentorLeaveRequest::query()
+            ->with(['mentor:id,name', 'studyClass:id,name,session_number,start_time,end_time'])
+            ->where('substitute_user_id', $user->id)
+            ->where('status', 'approved')
+            ->latest('session_date')
+            ->get();
+
+        return Inertia::render('rubelia/schedule-requests/index', [
+            'roleView' => 'mentor',
+            'mentorContext' => [
+                'activeCategory' => $activeCategory,
+                'classes' => $myClasses,
+                'leaveRequests' => $myLeaveRequests,
+                'substitutions' => $assignedSubstitutions,
             ],
         ]);
     }
@@ -272,26 +297,88 @@ class ScheduleRequestController extends Controller
         /** @var User $user */
         $user = $request->user();
 
+        $category = (string) $request->input('category', 'izin');
+
         $validated = $request->validate([
-            'study_class_id' => ['required', 'exists:study_classes,id'],
+            'category' => ['required', Rule::in(['izin', 'cuti', 'ganti_jadwal'])],
+            'study_class_id' => [
+                'required',
+                function (string $attribute, mixed $value, \Closure $fail) use ($category) {
+                    if ($category === 'cuti' && $value === 'all') {
+                        return;
+                    }
+                    if (! is_numeric($value) || ! StudyClass::query()->whereKey((int) $value)->exists()) {
+                        $fail('Kelas yang dipilih tidak valid.');
+                    }
+                },
+            ],
             'session_date' => ['required', 'date', 'after_or_equal:today'],
+            'end_date' => [
+                Rule::requiredIf($category === 'cuti'),
+                'nullable',
+                'date',
+                'after_or_equal:session_date',
+            ],
+            'reschedule_date' => [
+                Rule::requiredIf($category === 'ganti_jadwal'),
+                'nullable',
+                'date',
+                'after_or_equal:today',
+            ],
+            'reschedule_start_time' => [
+                Rule::requiredIf($category === 'ganti_jadwal'),
+                'nullable',
+                'date_format:H:i',
+            ],
+            'reschedule_end_time' => [
+                Rule::requiredIf($category === 'ganti_jadwal'),
+                'nullable',
+                'date_format:H:i',
+            ],
             'reason' => ['required', 'string', 'max:500'],
         ]);
 
-        $studyClass = StudyClass::query()
-            ->where('id', $validated['study_class_id'])
-            ->where('mentor_id', $user->id)
-            ->firstOrFail();
+        if ($validated['category'] === 'cuti' && (string) $validated['study_class_id'] === 'all') {
+            $classes = StudyClass::query()
+                ->where('mentor_id', $user->id)
+                ->where('is_active', true)
+                ->get();
 
-        MentorLeaveRequest::query()->create([
-            'mentor_id' => $user->id,
-            'study_class_id' => $studyClass->id,
-            'session_date' => $validated['session_date'],
-            'reason' => $validated['reason'],
-            'status' => 'pending',
-        ]);
+            if ($classes->isEmpty()) {
+                throw ValidationException::withMessages(['study_class_id' => 'Anda belum memiliki kelas aktif.']);
+            }
+        } else {
+            $singleClass = StudyClass::query()
+                ->where('id', (int) $validated['study_class_id'])
+                ->where('mentor_id', $user->id)
+                ->firstOrFail();
+            $classes = collect([$singleClass]);
+        }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Pengajuan izin/ganti jadwal mentor berhasil dikirim.']);
+        DB::transaction(function () use ($classes, $user, $validated) {
+            foreach ($classes as $cls) {
+                MentorLeaveRequest::query()->create([
+                    'mentor_id' => $user->id,
+                    'study_class_id' => $cls->id,
+                    'category' => $validated['category'],
+                    'session_date' => $validated['session_date'],
+                    'end_date' => $validated['category'] === 'cuti' ? $validated['end_date'] : null,
+                    'reschedule_date' => $validated['category'] === 'ganti_jadwal' ? $validated['reschedule_date'] : null,
+                    'reschedule_start_time' => $validated['category'] === 'ganti_jadwal' ? $validated['reschedule_start_time'] : null,
+                    'reschedule_end_time' => $validated['category'] === 'ganti_jadwal' ? $validated['reschedule_end_time'] : null,
+                    'reason' => $validated['reason'],
+                    'status' => 'pending',
+                ]);
+            }
+        });
+
+        $label = match ($validated['category']) {
+            'cuti' => 'Pengajuan cuti mentor',
+            'ganti_jadwal' => 'Pengajuan ganti jadwal mengajar',
+            default => 'Pengajuan izin mengajar',
+        };
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "{$label} berhasil dikirim dan menunggu persetujuan Admin/Owner."]);
 
         return back();
     }
@@ -303,14 +390,22 @@ class ScheduleRequestController extends Controller
     ): RedirectResponse {
         abort_unless($mentorLeaveRequest->status === 'pending', 422, 'Pengajuan ini sudah diproses.');
 
+        $requiresSubstitute = in_array($mentorLeaveRequest->category, ['izin', 'cuti'], true);
+
         $validated = $request->validate([
             'decision' => ['required', 'in:approved,rejected'],
-            'substitute_user_id' => ['nullable', 'required_if:decision,approved', 'exists:users,id'],
+            'substitute_user_id' => [
+                'nullable',
+                Rule::requiredIf(fn () => $request->input('decision') === 'approved' && $requiresSubstitute),
+                'exists:users,id',
+            ],
             'review_note' => ['nullable', 'string', 'max:300'],
         ]);
 
-        if ($validated['decision'] === 'approved') {
-            $sub = User::query()->findOrFail((int) $validated['substitute_user_id']);
+        $substituteId = ! empty($validated['substitute_user_id']) ? (int) $validated['substitute_user_id'] : null;
+
+        if ($validated['decision'] === 'approved' && $substituteId !== null) {
+            $sub = User::query()->findOrFail($substituteId);
             if (! in_array($sub->role, ['mentor', 'master'], true) || $sub->id === $mentorLeaveRequest->mentor_id) {
                 throw ValidationException::withMessages([
                     'substitute_user_id' => 'Pengajar pengganti harus Mentor lain yang aktif atau Owner (Master).',
@@ -320,25 +415,31 @@ class ScheduleRequestController extends Controller
 
         $mentorLeaveRequest->update([
             'status' => $validated['decision'],
-            'substitute_user_id' => $validated['decision'] === 'approved' ? $validated['substitute_user_id'] : null,
+            'substitute_user_id' => $validated['decision'] === 'approved' ? $substituteId : null,
             'reviewed_by' => $request->user()?->id,
             'reviewed_at' => now(),
             'review_note' => $validated['review_note'] ?? null,
         ]);
 
         $notifyIds = [$mentorLeaveRequest->mentor_id];
-        if ($validated['decision'] === 'approved' && ! empty($validated['substitute_user_id'])) {
-            $notifyIds[] = (int) $validated['substitute_user_id'];
+        if ($validated['decision'] === 'approved' && $substituteId !== null) {
+            $notifyIds[] = $substituteId;
         }
+
+        $targetPath = match ($mentorLeaveRequest->category) {
+            'cuti' => '/mentor/cuti',
+            'ganti_jadwal' => '/mentor/ganti-jadwal',
+            default => '/mentor/izin',
+        };
 
         $webPush->sendToUsers(
             $notifyIds,
-            'Update Jadwal Mengajar Rubelia',
-            'Pengajuan izin/pengganti kelas telah diperbarui oleh manajemen.',
-            '/schedule-requests'
+            'Update Pengajuan Mentor Rubelia',
+            'Status pengajuan izin/cuti/ganti jadwal telah diperbarui oleh manajemen.',
+            $targetPath
         );
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Pengajuan izin mentor & penunjukan pengganti berhasil disimpan.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Keputusan pengajuan mentor berhasil disimpan.']);
 
         return back();
     }

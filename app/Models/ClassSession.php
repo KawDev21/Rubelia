@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * @property CarbonInterface $session_date
  * @property CarbonInterface $checked_in_at
+ * @property CarbonInterface|null $mentor_checked_in_at
  */
 class ClassSession extends Model
 {
@@ -21,6 +22,7 @@ class ClassSession extends Model
         'taught_by_user_id',
         'is_substitute',
         'checked_in_at',
+        'mentor_checked_in_at',
         'latitude',
         'longitude',
         'distance_meters',
@@ -37,6 +39,7 @@ class ClassSession extends Model
             'session_number' => 'integer',
             'is_substitute' => 'boolean',
             'checked_in_at' => 'datetime',
+            'mentor_checked_in_at' => 'datetime',
             'latitude' => 'float',
             'longitude' => 'float',
             'distance_meters' => 'integer',

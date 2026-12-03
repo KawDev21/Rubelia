@@ -1,15 +1,6 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import {
-    CheckCircle2,
-    Download,
-    FileSpreadsheet,
-    LocateFixed,
-    MapPinOff,
-    Save,
-} from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { toast } from 'sonner';
-import InputError from '@/components/input-error';
+import { Download, FileSpreadsheet, Save } from 'lucide-react';
+import { useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -29,13 +20,7 @@ type Props = {
     date?: string;
     selectedClassId?: number | null;
     canTeach?: boolean;
-    geoConfig?: {
-        officeName: string;
-        officeLat: number;
-        officeLng: number;
-        maxRadiusMeters: number;
-        lateToleranceMinutes: number;
-    };
+    lateToleranceMinutes?: number;
     classes?: {
         id: number;
         name: string;
@@ -57,7 +42,6 @@ type Props = {
         session?: {
             id: number;
             checked_in_at: string;
-            distance_meters: number;
             late_minutes: number;
             taught_by?: string | null;
             topic_notes?: string | null;
@@ -69,7 +53,6 @@ type Props = {
         session_date: string;
         session_number: number;
         checked_in_at: string;
-        distance_meters: number;
         late_minutes: number;
         hadir_count: number;
         alpha_count: number;
@@ -93,47 +76,19 @@ type Props = {
     };
 };
 
-function calcDistanceMeters(
-    lat1: number,
-    lon1: number,
-    lat2: number,
-    lon2: number,
-): number {
-    const R = 6371000;
-    const dLat = ((lat2 - lat1) * Math.PI) / 180;
-    const dLon = ((lon2 - lon1) * Math.PI) / 180;
-    const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos((lat1 * Math.PI) / 180) *
-            Math.cos((lat2 * Math.PI) / 180) *
-            Math.sin(dLon / 2) *
-            Math.sin(dLon / 2);
-    return Math.round(
-        R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a))),
-    );
-}
-
 export default function AttendanceIndex({
     roleView,
     date = '',
     selectedClassId,
     canTeach = false,
-    geoConfig,
     classes = [],
     activeClass,
     recentSessions = [],
     studentAttendance,
 }: Props) {
-    const [gpsStatus, setGpsStatus] = useState<
-        'idle' | 'loading' | 'ready' | 'error'
-    >('idle');
-    const [liveDistance, setLiveDistance] = useState<number | null>(null);
-
     const form = useForm({
         study_class_id: activeClass?.id ?? 0,
         session_date: date,
-        latitude: '' as string | number,
-        longitude: '' as string | number,
         topic_notes: activeClass?.session?.topic_notes ?? '',
         attendances: (activeClass?.roster ?? []).map((r) => ({
             student_id: r.student_id,
@@ -145,8 +100,6 @@ export default function AttendanceIndex({
         form.setData({
             study_class_id: activeClass?.id ?? 0,
             session_date: date,
-            latitude: form.data.latitude,
-            longitude: form.data.longitude,
             topic_notes: activeClass?.session?.topic_notes ?? '',
             attendances: (activeClass?.roster ?? []).map((r) => ({
                 student_id: r.student_id,
@@ -154,44 +107,6 @@ export default function AttendanceIndex({
             })),
         });
     }, [activeClass?.id, date]);
-
-    const requestGps = () => {
-        if (!navigator.geolocation || !geoConfig) {
-            setGpsStatus('error');
-            return;
-        }
-        setGpsStatus('loading');
-        navigator.geolocation.getCurrentPosition(
-            (pos) => {
-                const lat = Number(pos.coords.latitude.toFixed(7));
-                const lng = Number(pos.coords.longitude.toFixed(7));
-                const dist = calcDistanceMeters(
-                    geoConfig.officeLat,
-                    geoConfig.officeLng,
-                    lat,
-                    lng,
-                );
-                setLiveDistance(dist);
-                setGpsStatus('ready');
-                form.setData((prev) => ({
-                    ...prev,
-                    latitude: lat,
-                    longitude: lng,
-                }));
-            },
-            () => {
-                setGpsStatus('error');
-                toast.error('Izin lokasi GPS belum aktif di browser Anda.');
-            },
-            { enableHighAccuracy: true, timeout: 12000 },
-        );
-    };
-
-    useEffect(() => {
-        if (canTeach && geoConfig) {
-            requestGps();
-        }
-    }, [canTeach]);
 
     if (roleView === 'student' && studentAttendance) {
         return (
@@ -326,20 +241,15 @@ export default function AttendanceIndex({
         );
     };
 
-    const withinRadius =
-        liveDistance !== null && geoConfig
-            ? liveDistance <= geoConfig.maxRadiusMeters
-            : false;
-
     return (
         <>
-            <Head title="Absensi Sesi GPS & Kehadiran Murid" />
+            <Head title="Absensi Sesi & Kehadiran Murid" />
 
             <div className="space-y-6">
                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                     <div>
                         <h1 className="font-display text-2xl font-bold text-[#0F172A]">
-                            Presensi GPS Mentor & Daftar Hadir Murid
+                            Absensi Sesi & Daftar Hadir Murid
                         </h1>
                         <p className="text-sm text-[#475569]">
                             Murid berstatus{' '}
@@ -414,52 +324,7 @@ export default function AttendanceIndex({
                             className="mt-1 h-11 font-mono"
                         />
                     </div>
-                    {canTeach && (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            className="h-11"
-                            onClick={requestGps}
-                        >
-                            <LocateFixed className="mr-1.5 size-4" />
-                            Perbarui Titik GPS
-                        </Button>
-                    )}
                 </section>
-
-                {canTeach && geoConfig && (
-                    <section
-                        className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center ${
-                            gpsStatus === 'ready' && withinRadius
-                                ? 'border-emerald-200 bg-[#ECFDF5]'
-                                : 'border-[#FECDD3] bg-[#FFF1F2]'
-                        }`}
-                    >
-                        <div className="flex items-center gap-3">
-                            {gpsStatus === 'ready' && withinRadius ? (
-                                <CheckCircle2 className="size-5 shrink-0 text-[#047857]" />
-                            ) : (
-                                <MapPinOff className="size-5 shrink-0 text-[#BE123C]" />
-                            )}
-                            <div>
-                                <p className="text-sm font-bold text-[#0F172A]">
-                                    {gpsStatus === 'loading' &&
-                                        'Mendeteksi titik koordinat GPS HP Anda...'}
-                                    {gpsStatus === 'ready' &&
-                                        `Jarak posisi Anda ke ${geoConfig.officeName}: ${liveDistance} meter (Batas radius: ${geoConfig.maxRadiusMeters}m)`}
-                                    {gpsStatus === 'error' &&
-                                        'Lokasi GPS belum terbaca. Aktifkan izin lokasi di browser untuk melakukan absensi sesi.'}
-                                </p>
-                                <p className="text-xs text-[#475569]">
-                                    Toleransi keterlambatan sesi:{' '}
-                                    {geoConfig.lateToleranceMinutes} menit dari
-                                    jam mulai kelas.
-                                </p>
-                            </div>
-                        </div>
-                        <InputError message={form.errors.latitude} />
-                    </section>
-                )}
 
                 {activeClass && (
                     <form
@@ -488,10 +353,9 @@ export default function AttendanceIndex({
                                 </div>
                                 {activeClass.session && (
                                     <p className="mt-1 font-mono text-xs text-[#047857]">
-                                        Tercatat Check-in:{' '}
+                                        Tercatat Absen:{' '}
                                         {activeClass.session.checked_in_at} oleh{' '}
-                                        {activeClass.session.taught_by} | Jarak:{' '}
-                                        {activeClass.session.distance_meters}m
+                                        {activeClass.session.taught_by}
                                         {activeClass.session.late_minutes > 0
                                             ? ` | Terlambat ${activeClass.session.late_minutes} menit`
                                             : ' | Tepat Waktu'}
@@ -608,10 +472,7 @@ export default function AttendanceIndex({
 
                                 <Button
                                     type="submit"
-                                    disabled={
-                                        form.processing ||
-                                        form.data.latitude === ''
-                                    }
+                                    disabled={form.processing}
                                     className="h-12 w-full bg-[#E2A829] text-sm font-bold text-[#0F172A] hover:bg-[#CA8A04] sm:w-auto sm:px-8"
                                 >
                                     <Save className="mr-2 size-4" />
@@ -666,8 +527,7 @@ export default function AttendanceIndex({
                                             {s.session_date} •{' '}
                                             {s.checked_in_at.slice(11, 19) ||
                                                 s.checked_in_at}{' '}
-                                            ({s.distance_meters}m) • Hadir:{' '}
-                                            {s.hadir_count} | Alpha:{' '}
+                                            • Hadir: {s.hadir_count} | Alpha:{' '}
                                             {s.alpha_count}
                                         </p>
                                     </div>
@@ -688,7 +548,7 @@ export default function AttendanceIndex({
                                                 Pengajar
                                             </th>
                                             <th className="px-3 py-2.5">
-                                                Jam Absen & GPS
+                                                Jam Absen
                                             </th>
                                             <th className="px-3 py-2.5">
                                                 Hadir / Alpha
@@ -712,8 +572,7 @@ export default function AttendanceIndex({
                                                     {s.checked_in_at.slice(
                                                         11,
                                                         19,
-                                                    ) || s.checked_in_at}{' '}
-                                                    ({s.distance_meters}m)
+                                                    ) || s.checked_in_at}
                                                     {s.late_minutes > 0 ? (
                                                         <span className="ml-1.5 rounded bg-[#FFF1F2] px-1.5 py-0.5 font-bold text-[#BE123C]">
                                                             Telat{' '}

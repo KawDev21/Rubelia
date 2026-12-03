@@ -4,6 +4,7 @@ use App\Http\Controllers\Rubelia\AcademicController;
 use App\Http\Controllers\Rubelia\AttendanceSessionController;
 use App\Http\Controllers\Rubelia\DashboardController;
 use App\Http\Controllers\Rubelia\FinanceController;
+use App\Http\Controllers\Rubelia\MentorAttendanceController;
 use App\Http\Controllers\Rubelia\NotificationAndExportController;
 use App\Http\Controllers\Rubelia\ScheduleRequestController;
 use App\Http\Controllers\Rubelia\StaffAccountController;
@@ -56,8 +57,13 @@ Route::middleware(['auth'])->group(function () {
             ->name('rubelia.students.import');
     });
 
-    // Pengajuan Pindah Kelas Murid & Izin Mentor
+    // Pengajuan Pindah Kelas Murid & Izin / Cuti / Ganti Jadwal Mentor
     Route::get('schedule-requests', [ScheduleRequestController::class, 'index'])->name('rubelia.schedule-requests.index');
+    Route::middleware('role:mentor')->group(function () {
+        Route::get('mentor/izin', [ScheduleRequestController::class, 'mentorIzin'])->name('rubelia.mentor.izin');
+        Route::get('mentor/cuti', [ScheduleRequestController::class, 'mentorCuti'])->name('rubelia.mentor.cuti');
+        Route::get('mentor/ganti-jadwal', [ScheduleRequestController::class, 'mentorReschedule'])->name('rubelia.mentor.reschedule');
+    });
     Route::post('schedule-requests/student', [ScheduleRequestController::class, 'storeStudentRequest'])
         ->middleware('role:student')
         ->name('rubelia.schedule-requests.student.store');
@@ -71,7 +77,16 @@ Route::middleware(['auth'])->group(function () {
             ->name('rubelia.schedule-requests.mentor.review');
     });
 
-    // Absensi Sesi GPS Mentor & Kehadiran Murid
+    // Absensi Kehadiran Mentor Berbasis Koordinat Rubelia (Wajib per Sesi)
+    Route::middleware('role:master,admin,mentor')->group(function () {
+        Route::get('mentor-attendance', [MentorAttendanceController::class, 'index'])
+            ->name('rubelia.mentor-attendance.index');
+    });
+    Route::post('mentor-attendance', [MentorAttendanceController::class, 'store'])
+        ->middleware('role:mentor')
+        ->name('rubelia.mentor-attendance.store');
+
+    // Absensi Kehadiran Murid (Tanpa GPS)
     Route::get('attendance', [AttendanceSessionController::class, 'index'])->name('rubelia.attendance.index');
     Route::post('attendance', [AttendanceSessionController::class, 'store'])
         ->middleware('role:master,mentor')

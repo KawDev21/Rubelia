@@ -68,6 +68,7 @@ class DashboardController extends Controller
             $todaySessionsMap = ClassSession::query()
                 ->with('teacher:id,name')
                 ->whereDate('session_date', $today)
+                ->where('is_location_valid', true)
                 ->get()
                 ->keyBy('study_class_id');
 
@@ -117,16 +118,23 @@ class DashboardController extends Controller
 
         if ($user->isMentor()) {
             $substituteClassIds = MentorLeaveRequest::query()
+                ->activeAbsenceOn($today)
                 ->where('substitute_user_id', $user->id)
-                ->where('status', 'approved')
-                ->whereDate('session_date', $today)
                 ->pluck('study_class_id')
                 ->all();
 
             $onLeaveClassIds = MentorLeaveRequest::query()
+                ->activeAbsenceOn($today)
                 ->where('mentor_id', $user->id)
+                ->pluck('study_class_id')
+                ->all();
+
+            $rescheduledTodayIds = MentorLeaveRequest::query()
                 ->where('status', 'approved')
-                ->whereDate('session_date', $today)
+                ->where('category', 'ganti_jadwal')
+                ->whereNull('substitute_user_id')
+                ->where('mentor_id', $user->id)
+                ->whereDate('reschedule_date', $today)
                 ->pluck('study_class_id')
                 ->all();
 
@@ -141,8 +149,11 @@ class DashboardController extends Controller
                     }
                 })
                 ->get()
-                ->filter(fn (StudyClass $cls) => (in_array($todayName, $cls->days ?? [], true) || in_array($cls->id, $substituteClassIds, true))
-                    && ! in_array($cls->id, $onLeaveClassIds, true))
+                ->filter(fn (StudyClass $cls) => (
+                    in_array($todayName, $cls->days ?? [], true)
+                    || in_array($cls->id, $substituteClassIds, true)
+                    || in_array($cls->id, $rescheduledTodayIds, true)
+                ) && ! in_array($cls->id, $onLeaveClassIds, true))
                 ->sortBy('session_number')
                 ->values();
 
@@ -155,6 +166,7 @@ class DashboardController extends Controller
             $todayDoneIds = ClassSession::query()
                 ->whereDate('session_date', $today)
                 ->where('taught_by_user_id', $user->id)
+                ->where('is_location_valid', true)
                 ->pluck('study_class_id')
                 ->all();
 
