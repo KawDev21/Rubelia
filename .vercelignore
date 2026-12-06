@@ -1,0 +1,16 @@
+/vendor
+/node_modules
+/database/database.sqlite
+/public/storage
+/public/hot
+/storage/logs/*
+/storage/framework/cache/*
+/storage/framework/sessions/*
+/storage/framework/views/*
+/tests
+/.env
+/.env.*
+/.git
+/.vercel
+/figcraft.connect.json
+/rubelia-portal.figcraft

@@ -1,15 +1,11 @@
 /.phpunit.cache
 /bootstrap/ssr
 /node_modules
-/public/build
 /public/fonts-manifest.dev.json
 /public/hot
 /public/storage
 /storage/*.key
 /storage/pail
-/resources/js/actions
-/resources/js/routes
-/resources/js/wayfinder
 /vendor
 .DS_Store
 .env
@@ -43,3 +39,6 @@ yarn-error.log
 /boost.json
 /opencode.json
 /opencode.jsonc
+/.vercel
+/figcraft.connect.json
+/rubelia-portal.figcraft

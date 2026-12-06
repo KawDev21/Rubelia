@@ -577,7 +577,13 @@ export default function StaffFinanceIndex({
                                     <div className="flex flex-wrap items-center gap-2">
                                         {p.proof_path && (
                                             <a
-                                                href={`/storage/${p.proof_path}`}
+                                                href={
+                                                    p.proof_path.startsWith(
+                                                        'http',
+                                                    )
+                                                        ? p.proof_path
+                                                        : `/storage/${p.proof_path}`
+                                                }
                                                 target="_blank"
                                                 rel="noreferrer"
                                                 className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#0F172A] hover:bg-[#E2E8F0]"

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\PublicFileStorage;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -47,11 +48,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 
     public function getAvatarAttribute(): ?string
     {
-        if (! $this->avatar_path) {
-            return null;
-        }
-
-        return '/storage/'.ltrim($this->avatar_path, '/');
+        return PublicFileStorage::url($this->avatar_path);
     }
 
     protected function casts(): array

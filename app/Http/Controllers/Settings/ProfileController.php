@@ -6,11 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
 use App\Models\EducationLevel;
+use App\Support\PublicFileStorage;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -96,15 +96,15 @@ class ProfileController extends Controller
         }
 
         if ($request->boolean('remove_avatar') && $user->avatar_path) {
-            Storage::disk('public')->delete($user->avatar_path);
+            PublicFileStorage::delete($user->avatar_path);
             $user->avatar_path = null;
         }
 
         if ($request->hasFile('avatar')) {
             if ($user->avatar_path) {
-                Storage::disk('public')->delete($user->avatar_path);
+                PublicFileStorage::delete($user->avatar_path);
             }
-            $user->avatar_path = $request->file('avatar')->store('avatars', 'public');
+            $user->avatar_path = PublicFileStorage::store($request->file('avatar'), 'avatars');
         }
 
         if ($user->isDirty('email')) {

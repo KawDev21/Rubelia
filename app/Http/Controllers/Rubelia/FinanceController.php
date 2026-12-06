@@ -12,6 +12,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\BillingService;
 use App\Services\WebPushService;
+use App\Support\PublicFileStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -76,7 +77,7 @@ class FinanceController extends Controller
             ]);
         }
 
-        $proofPath = $request->file('proof')->store('payment-proofs', 'public');
+        $proofPath = PublicFileStorage::store($request->file('proof'), 'payment-proofs');
         $totalAmount = (int) $invoices->sum('amount');
 
         DB::transaction(function () use ($student, $invoices, $totalAmount, $proofPath) {
