@@ -4,16 +4,27 @@ import {
     Download,
     Edit3,
     FileSpreadsheet,
+    GraduationCap,
+    HeartHandshake,
     KeyRound,
+    MapPin,
     RotateCcw,
     Search,
     Upload,
+    UserCheck,
     UserPlus,
 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatRupiah, levelBadgeClass } from '@/lib/rubelia';
@@ -24,7 +35,16 @@ type StudentItem = {
     student_code: string;
     name: string;
     email: string;
+    gender?: string | null;
+    religion?: string | null;
+    birth_place?: string | null;
     birth_date?: string | null;
+    street_address?: string | null;
+    village?: string | null;
+    district?: string | null;
+    postal_code?: string | null;
+    student_phone?: string | null;
+    student_email?: string | null;
     is_active: boolean;
     education_level_id: number;
     level_name: string;
@@ -79,6 +99,15 @@ type Props = {
     } | null;
 };
 
+const RELIGION_OPTIONS = [
+    'Islam',
+    'Kristen Protestan',
+    'Katolik',
+    'Hindu',
+    'Buddha',
+    'Konghucu',
+];
+
 export default function StudentsIndex({
     students,
     levels,
@@ -86,7 +115,12 @@ export default function StudentsIndex({
     filters,
     createdStudentCredentials,
 }: Props) {
-    const [showRegisterForm, setShowRegisterForm] = useState(false);
+    const [showRegisterModal, setShowRegisterModal] = useState(() => {
+        if (typeof window === 'undefined') return false;
+        return (
+            new URLSearchParams(window.location.search).get('register') === '1'
+        );
+    });
     const [showImportBox, setShowImportBox] = useState(false);
     const [editing, setEditing] = useState<StudentItem | null>(null);
     const [search, setSearch] = useState(filters.search);
@@ -98,24 +132,38 @@ export default function StudentsIndex({
 
     const regForm = useForm({
         name: '',
+        gender: 'Laki-laki',
+        religion: 'Islam',
+        birth_place: '',
         birth_date: '',
         education_level_id: firstLevelId,
         study_class_id: initialAvailableClasses[0]?.id ?? ('' as number | ''),
+        street_address: '',
+        village: '',
+        district: '',
+        postal_code: '',
+        student_phone: '',
+        student_email: '',
         guardian_name: '',
         guardian_phone: '',
-        school_name: '',
-        address: '',
     });
 
     const editForm = useForm({
         name: '',
+        gender: '',
+        religion: '',
+        birth_place: '',
         birth_date: '',
         education_level_id: firstLevelId,
         study_class_id: '' as number | '',
+        street_address: '',
+        village: '',
+        district: '',
+        postal_code: '',
+        student_phone: '',
+        student_email: '',
         guardian_name: '',
         guardian_phone: '',
-        school_name: '',
-        address: '',
         is_active: true,
     });
 
@@ -146,16 +194,22 @@ export default function StudentsIndex({
     const submitRegistration = (e: React.FormEvent) => {
         e.preventDefault();
         regForm.post('/students', {
+            preserveScroll: true,
             onSuccess: () => {
                 regForm.reset(
                     'name',
+                    'birth_place',
                     'birth_date',
+                    'street_address',
+                    'village',
+                    'district',
+                    'postal_code',
+                    'student_phone',
+                    'student_email',
                     'guardian_name',
                     'guardian_phone',
-                    'school_name',
-                    'address',
                 );
-                setShowRegisterForm(false);
+                setShowRegisterModal(false);
             },
         });
     };
@@ -164,13 +218,20 @@ export default function StudentsIndex({
         setEditing(s);
         editForm.setData({
             name: s.name,
+            gender: s.gender ?? '',
+            religion: s.religion ?? '',
+            birth_place: s.birth_place ?? '',
             birth_date: s.birth_date ?? '',
             education_level_id: s.education_level_id,
             study_class_id: s.active_class_id ?? '',
+            street_address: s.street_address ?? '',
+            village: s.village ?? '',
+            district: s.district ?? '',
+            postal_code: s.postal_code ?? '',
+            student_phone: s.student_phone ?? '',
+            student_email: s.student_email ?? '',
             guardian_name: s.guardian_name,
             guardian_phone: s.guardian_phone,
-            school_name: s.school_name ?? '',
-            address: s.address ?? '',
             is_active: s.is_active,
         });
     };
@@ -179,6 +240,7 @@ export default function StudentsIndex({
         e.preventDefault();
         if (!editing) return;
         editForm.put(`/students/${editing.id}`, {
+            preserveScroll: true,
             onSuccess: () => setEditing(null),
         });
     };
@@ -201,7 +263,7 @@ export default function StudentsIndex({
             <div className="space-y-6">
                 <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
                     <div>
-                        <h1 className="font-display text-[clamp(1.375rem,2.3vw,1.75rem)] font-bold text-[#0F172A]">
+                        <h1 className="font-display text-[clamp(1.5rem,2.5vw,2rem)] leading-tight font-bold tracking-tight text-[#0F172A]">
                             Pendaftaran & Direktori Murid ({students.total}{' '}
                             Murid)
                         </h1>
@@ -218,13 +280,11 @@ export default function StudentsIndex({
                     <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
                         <Button
                             type="button"
-                            onClick={() => setShowRegisterForm((v) => !v)}
+                            onClick={() => setShowRegisterModal(true)}
                             className="col-span-3 h-11 rounded-xl bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04] sm:w-auto"
                         >
                             <UserPlus className="mr-1.5 size-4" />
-                            {showRegisterForm
-                                ? 'Tutup Form Pendaftaran'
-                                : 'Daftar Murid Baru'}
+                            Daftar Murid Baru
                         </Button>
                         <Button
                             type="button"
@@ -317,396 +377,932 @@ export default function StudentsIndex({
                     </div>
                 )}
 
-                {showImportBox && (
-                    <form
-                        onSubmit={submitImport}
-                        className="flex flex-col justify-between gap-4 rounded-2xl border border-[#CBD5E1] bg-white p-5 lg:flex-row lg:items-end"
-                    >
-                        <div className="min-w-0 flex-1 space-y-1.5">
-                            <p className="font-display text-base font-bold text-[#0F172A]">
-                                Import Massal Data Murid Aktif (.xlsx)
-                            </p>
-                            <p className="text-xs text-[#64748B]">
-                                Cocok untuk memasukkan 500+ murid lama
-                                sekaligus. Email & password tanggal lahir akan
-                                dibuat otomatis.
-                            </p>
-                            <Input
-                                type="file"
-                                accept=".xlsx"
-                                onChange={(e) =>
-                                    importForm.setData(
-                                        'file',
-                                        e.target.files?.[0] ?? null,
-                                    )
-                                }
-                                required
-                                className="mt-2 h-11 max-w-md rounded-xl"
-                            />
-                            <InputError message={importForm.errors.file} />
-                        </div>
-                        <div className="grid grid-cols-1 gap-2 sm:flex">
-                            <Button
-                                asChild
-                                variant="outline"
-                                className="h-11 rounded-xl"
-                            >
-                                <a href="/students/import-template">
-                                    Unduh Template Excel
-                                </a>
-                            </Button>
-                            <Button
-                                type="submit"
-                                disabled={importForm.processing}
-                                className="h-11 rounded-xl bg-[#E2A829] font-semibold text-[#0F172A]"
-                            >
-                                {importForm.processing
-                                    ? 'Mengimpor...'
-                                    : 'Mulai Import'}
-                            </Button>
-                        </div>
-                    </form>
-                )}
+                <Dialog open={showImportBox} onOpenChange={setShowImportBox}>
+                    <DialogContent className="w-[calc(100%-1.5rem)] max-w-lg rounded-2xl border border-[#E2E8F0] bg-white p-0 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.32)] sm:rounded-3xl">
+                        <DialogHeader className="border-b border-[#E2E8F0] px-5 py-4 pr-12 text-left sm:px-6 sm:py-5">
+                            <DialogTitle className="font-display text-lg font-bold text-[#0F172A]">
+                                Import Massal Data Murid (.xlsx)
+                            </DialogTitle>
+                            <DialogDescription className="text-xs leading-relaxed text-[#64748B]">
+                                Unggah file Excel sesuai template untuk
+                                mendaftarkan banyak murid sekaligus. Email &
+                                password tanggal lahir dibuat otomatis.
+                            </DialogDescription>
+                        </DialogHeader>
 
-                {showRegisterForm && (
-                    <form
-                        onSubmit={submitRegistration}
-                        className="space-y-5 rounded-2xl border-2 border-[#0F172A] bg-white p-5 sm:p-6"
-                    >
-                        <div className="flex flex-col justify-between gap-3 border-b border-[#E2E8F0] pb-4 sm:flex-row sm:items-center">
-                            <div>
-                                <h2 className="font-display text-lg font-bold text-[#0F172A]">
-                                    Form Pendaftaran Murid Baru di Rubelia
-                                </h2>
-                                <p className="text-xs text-[#64748B]">
-                                    Pastikan wali murid telah menyetujui biaya
-                                    pendaftaran (SPP Bulan Pertama) sebelum
-                                    menyimpan.
-                                </p>
-                            </div>
-                            <span className="w-fit rounded-xl bg-[#FEF9C3] px-3.5 py-1.5 font-mono text-sm font-bold text-[#0F172A]">
-                                SPP Awal:{' '}
-                                {formatRupiah(
-                                    selectedLevelObj?.monthly_fee ?? 0,
-                                )}
-                            </span>
-                        </div>
+                        <form onSubmit={submitImport}>
+                            <div className="space-y-4 px-5 py-5 sm:px-6">
+                                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+                                    <p className="text-xs text-[#475569]">
+                                        Belum memiliki format kolom yang sesuai?
+                                    </p>
+                                    <Button
+                                        asChild
+                                        variant="outline"
+                                        size="sm"
+                                        className="mt-2 h-11 rounded-xl bg-white"
+                                    >
+                                        <a href="/students/import-template">
+                                            <Download className="mr-1.5 size-3.5" />
+                                            Unduh Template Excel
+                                        </a>
+                                    </Button>
+                                </div>
 
-                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                            <div className="grid gap-1.5">
-                                <Label>Nama Lengkap Anak / Murid</Label>
-                                <Input
-                                    value={regForm.data.name}
-                                    onChange={(e) =>
-                                        regForm.setData('name', e.target.value)
-                                    }
-                                    required
-                                    placeholder="Nama lengkap murid"
-                                    className="h-11 rounded-xl"
-                                />
-                                <InputError message={regForm.errors.name} />
+                                <div className="grid gap-1.5">
+                                    <Label htmlFor="import_xlsx">
+                                        Pilih File Excel (.xlsx)
+                                    </Label>
+                                    <Input
+                                        id="import_xlsx"
+                                        type="file"
+                                        accept=".xlsx"
+                                        onChange={(e) =>
+                                            importForm.setData(
+                                                'file',
+                                                e.target.files?.[0] ?? null,
+                                            )
+                                        }
+                                        required
+                                        className="h-11 rounded-xl"
+                                    />
+                                    <InputError
+                                        message={importForm.errors.file}
+                                    />
+                                </div>
                             </div>
 
-                            <div className="grid gap-1.5">
-                                <Label>
-                                    Tanggal Lahir Murid (Password Awal)
-                                </Label>
-                                <Input
-                                    type="date"
-                                    value={regForm.data.birth_date}
-                                    onChange={(e) =>
-                                        regForm.setData(
-                                            'birth_date',
-                                            e.target.value,
-                                        )
-                                    }
-                                    required
-                                    className="h-11 rounded-xl font-mono"
-                                />
-                                <InputError
-                                    message={regForm.errors.birth_date}
-                                />
-                            </div>
-
-                            <div className="grid gap-1.5">
-                                <Label>Jenjang Bimbingan</Label>
-                                <select
-                                    value={regForm.data.education_level_id}
-                                    onChange={(e) =>
-                                        handleLevelChangeOnReg(
-                                            Number(e.target.value),
-                                        )
-                                    }
-                                    className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
+                            <div className="flex flex-col-reverse gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5 sm:flex-row sm:justify-end sm:px-6">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setShowImportBox(false)}
+                                    className="h-11 rounded-xl bg-white px-5 font-semibold text-[#0F172A]"
                                 >
-                                    {levels.map((l) => (
-                                        <option key={l.id} value={l.id}>
-                                            {l.name} -{' '}
-                                            {formatRupiah(l.monthly_fee)}/bulan
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div className="grid gap-1.5 sm:col-span-2">
-                                <Label>
-                                    Pilih Kelas & Jadwal Tersedia (Masih Ada
-                                    Slot)
-                                </Label>
-                                <select
-                                    value={regForm.data.study_class_id}
-                                    onChange={(e) =>
-                                        regForm.setData(
-                                            'study_class_id',
-                                            Number(e.target.value),
-                                        )
-                                    }
-                                    required
-                                    className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
+                                    Batal
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    disabled={importForm.processing}
+                                    className="h-11 rounded-xl bg-[#E2A829] px-6 font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
                                 >
-                                    {filteredClassesForReg.length === 0 && (
-                                        <option value="">
-                                            -- Tidak ada kelas dengan kuota
-                                            tersedia di jenjang ini --
-                                        </option>
+                                    {importForm.processing
+                                        ? 'Mengimpor...'
+                                        : 'Mulai Import'}
+                                </Button>
+                            </div>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+
+                {/* ==================== MODAL FORM PENDAFTARAN MURID BARU ==================== */}
+                <Dialog
+                    open={showRegisterModal}
+                    onOpenChange={setShowRegisterModal}
+                >
+                    <DialogContent className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-0 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.32)] sm:rounded-3xl">
+                        <DialogHeader className="border-b border-[#E2E8F0] bg-white px-5 py-4 pr-12 text-left sm:px-7 sm:py-5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <DialogTitle className="font-display text-lg font-bold text-[#0F172A] sm:text-xl">
+                                    Form Pendaftaran Murid Baru
+                                </DialogTitle>
+                                <span className="rounded-xl bg-[#FEF9C3] px-3 py-1 font-mono text-xs font-bold text-[#0F172A]">
+                                    SPP Awal:{' '}
+                                    {formatRupiah(
+                                        selectedLevelObj?.monthly_fee ?? 0,
                                     )}
-                                    {filteredClassesForReg.map((c) => (
-                                        <option key={c.id} value={c.id}>
-                                            {c.name} | {c.days.join(', ')} (
-                                            {c.start_time}-{c.end_time}) |
-                                            Mentor: {c.mentor_name} | Sisa{' '}
-                                            {c.remaining_quota} slot
-                                        </option>
-                                    ))}
-                                </select>
-                                <InputError
-                                    message={regForm.errors.study_class_id}
-                                />
+                                </span>
+                            </div>
+                            <DialogDescription className="text-xs leading-relaxed text-[#64748B]">
+                                Lengkapi biodata murid, alamat tempat tinggal,
+                                dan biodata wali murid. Email akun resmi serta
+                                password tanggal lahir akan dibuat otomatis.
+                            </DialogDescription>
+                        </DialogHeader>
+
+                        <form
+                            onSubmit={submitRegistration}
+                            className="flex min-h-0 flex-1 flex-col"
+                        >
+                            <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-7">
+                                {/* 1. BIODATA MURID */}
+                                <div className="space-y-3.5">
+                                    <p className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-[#0F172A] uppercase">
+                                        <UserCheck className="size-3.5 text-[#CA8A04]" />
+                                        1. Biodata Murid
+                                    </p>
+
+                                    <div className="grid gap-3.5 sm:grid-cols-2">
+                                        <div className="grid gap-1.5 sm:col-span-2">
+                                            <Label htmlFor="reg_name">
+                                                Nama Lengkap Murid
+                                            </Label>
+                                            <Input
+                                                id="reg_name"
+                                                value={regForm.data.name}
+                                                onChange={(e) =>
+                                                    regForm.setData(
+                                                        'name',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                required
+                                                placeholder="Masukkan nama lengkap murid"
+                                                className="h-11 rounded-xl"
+                                            />
+                                            <InputError
+                                                message={regForm.errors.name}
+                                            />
+                                        </div>
+
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="reg_gender">
+                                                Jenis Kelamin
+                                            </Label>
+                                            <select
+                                                id="reg_gender"
+                                                value={regForm.data.gender}
+                                                onChange={(e) =>
+                                                    regForm.setData(
+                                                        'gender',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                required
+                                                className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A]"
+                                            >
+                                                <option value="Laki-laki">
+                                                    Laki-laki
+                                                </option>
+                                                <option value="Perempuan">
+                                                    Perempuan
+                                                </option>
+                                            </select>
+                                            <InputError
+                                                message={regForm.errors.gender}
+                                            />
+                                        </div>
+
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="reg_religion">
+                                                Agama
+                                            </Label>
+                                            <select
+                                                id="reg_religion"
+                                                value={regForm.data.religion}
+                                                onChange={(e) =>
+                                                    regForm.setData(
+                                                        'religion',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                required
+                                                className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A]"
+                                            >
+                                                {RELIGION_OPTIONS.map((rel) => (
+                                                    <option
+                                                        key={rel}
+                                                        value={rel}
+                                                    >
+                                                        {rel}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                            <InputError
+                                                message={
+                                                    regForm.errors.religion
+                                                }
+                                            />
+                                        </div>
+
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="reg_birth_place">
+                                                Tempat Lahir
+                                            </Label>
+                                            <Input
+                                                id="reg_birth_place"
+                                                value={regForm.data.birth_place}
+                                                onChange={(e) =>
+                                                    regForm.setData(
+                                                        'birth_place',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                required
+                                                placeholder="Contoh: Bekasi"
+                                                className="h-11 rounded-xl"
+                                            />
+                                            <InputError
+                                                message={
+                                                    regForm.errors.birth_place
+                                                }
+                                            />
+                                        </div>
+
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="reg_birth_date">
+                                                Tanggal Lahir (Password Awal)
+                                            </Label>
+                                            <Input
+                                                id="reg_birth_date"
+                                                type="date"
+                                                value={regForm.data.birth_date}
+                                                onChange={(e) =>
+                                                    regForm.setData(
+                                                        'birth_date',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                required
+                                                className="h-11 rounded-xl font-mono"
+                                            />
+                                            <InputError
+                                                message={
+                                                    regForm.errors.birth_date
+                                                }
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* 2. ALAMAT LENGKAP & KONTAK PRIBADI MURID */}
+                                <div className="space-y-3.5 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC]/80 p-4">
+                                    <p className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-[#0F172A] uppercase">
+                                        <MapPin className="size-3.5 text-[#CA8A04]" />
+                                        2. Alamat Lengkap & Kontak Pribadi Murid
+                                    </p>
+
+                                    <div className="grid gap-3.5 sm:grid-cols-3">
+                                        <div className="grid gap-1.5 sm:col-span-3">
+                                            <Label htmlFor="reg_street">
+                                                Nama Jalan
+                                            </Label>
+                                            <Input
+                                                id="reg_street"
+                                                value={
+                                                    regForm.data.street_address
+                                                }
+                                                onChange={(e) =>
+                                                    regForm.setData(
+                                                        'street_address',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                required
+                                                placeholder="Contoh: Jl. Melati No. 12 RT 03 / RW 05"
+                                                className="h-11 rounded-xl bg-white"
+                                            />
+                                            <InputError
+                                                message={
+                                                    regForm.errors
+                                                        .street_address
+                                                }
+                                            />
+                                        </div>
+
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="reg_village">
+                                                Kelurahan
+                                            </Label>
+                                            <Input
+                                                id="reg_village"
+                                                value={regForm.data.village}
+                                                onChange={(e) =>
+                                                    regForm.setData(
+                                                        'village',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                required
+                                                placeholder="Kelurahan"
+                                                className="h-11 rounded-xl bg-white"
+                                            />
+                                            <InputError
+                                                message={regForm.errors.village}
+                                            />
+                                        </div>
+
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="reg_district">
+                                                Kecamatan
+                                            </Label>
+                                            <Input
+                                                id="reg_district"
+                                                value={regForm.data.district}
+                                                onChange={(e) =>
+                                                    regForm.setData(
+                                                        'district',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                required
+                                                placeholder="Kecamatan"
+                                                className="h-11 rounded-xl bg-white"
+                                            />
+                                            <InputError
+                                                message={
+                                                    regForm.errors.district
+                                                }
+                                            />
+                                        </div>
+
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="reg_postal">
+                                                Kode Pos
+                                            </Label>
+                                            <Input
+                                                id="reg_postal"
+                                                inputMode="numeric"
+                                                value={regForm.data.postal_code}
+                                                onChange={(e) =>
+                                                    regForm.setData(
+                                                        'postal_code',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                required
+                                                placeholder="Contoh: 17143"
+                                                className="h-11 rounded-xl bg-white font-mono"
+                                            />
+                                            <InputError
+                                                message={
+                                                    regForm.errors.postal_code
+                                                }
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="grid gap-3.5 pt-1 sm:grid-cols-2">
+                                        <div className="grid gap-1.5">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <Label htmlFor="reg_student_phone">
+                                                    Nomor Pribadi Murid
+                                                </Label>
+                                                <span className="rounded bg-white px-2 py-0.5 text-[11px] font-medium text-[#64748B]">
+                                                    Opsional
+                                                </span>
+                                            </div>
+                                            <Input
+                                                id="reg_student_phone"
+                                                type="tel"
+                                                value={
+                                                    regForm.data.student_phone
+                                                }
+                                                onChange={(e) =>
+                                                    regForm.setData(
+                                                        'student_phone',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                placeholder="Kosongkan jika tidak punya"
+                                                className="h-11 rounded-xl bg-white font-mono"
+                                            />
+                                            <InputError
+                                                message={
+                                                    regForm.errors.student_phone
+                                                }
+                                            />
+                                        </div>
+
+                                        <div className="grid gap-1.5">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <Label htmlFor="reg_student_email">
+                                                    Email Pribadi Murid
+                                                </Label>
+                                                <span className="rounded bg-white px-2 py-0.5 text-[11px] font-medium text-[#64748B]">
+                                                    Opsional
+                                                </span>
+                                            </div>
+                                            <Input
+                                                id="reg_student_email"
+                                                type="email"
+                                                value={
+                                                    regForm.data.student_email
+                                                }
+                                                onChange={(e) =>
+                                                    regForm.setData(
+                                                        'student_email',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                placeholder="Kosongkan jika tidak punya"
+                                                className="h-11 rounded-xl bg-white font-mono"
+                                            />
+                                            <InputError
+                                                message={
+                                                    regForm.errors.student_email
+                                                }
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* 3. BIODATA WALI MURID */}
+                                <div className="space-y-3.5 rounded-2xl border border-[#E2E8F0] bg-white p-4">
+                                    <p className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-[#0F172A] uppercase">
+                                        <HeartHandshake className="size-3.5 text-[#BE123C]" />
+                                        3. Biodata Wali Murid
+                                    </p>
+
+                                    <div className="grid gap-3.5 sm:grid-cols-2">
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="reg_guardian_name">
+                                                Nama Orang Tua / Wali
+                                            </Label>
+                                            <Input
+                                                id="reg_guardian_name"
+                                                value={
+                                                    regForm.data.guardian_name
+                                                }
+                                                onChange={(e) =>
+                                                    regForm.setData(
+                                                        'guardian_name',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                required
+                                                placeholder="Nama Ayah / Ibu / Wali"
+                                                className="h-11 rounded-xl"
+                                            />
+                                            <InputError
+                                                message={
+                                                    regForm.errors.guardian_name
+                                                }
+                                            />
+                                        </div>
+
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="reg_guardian_phone">
+                                                Nomor Telepon / WhatsApp
+                                            </Label>
+                                            <Input
+                                                id="reg_guardian_phone"
+                                                type="tel"
+                                                value={
+                                                    regForm.data.guardian_phone
+                                                }
+                                                onChange={(e) =>
+                                                    regForm.setData(
+                                                        'guardian_phone',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                required
+                                                placeholder="Contoh: 0812xxxxxxxx"
+                                                className="h-11 rounded-xl font-mono"
+                                            />
+                                            <InputError
+                                                message={
+                                                    regForm.errors
+                                                        .guardian_phone
+                                                }
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* 4. PENEMPATAN JENJANG & KELAS */}
+                                <div className="space-y-3.5 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC]/80 p-4">
+                                    <p className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-[#0F172A] uppercase">
+                                        <GraduationCap className="size-3.5 text-[#CA8A04]" />
+                                        4. Penempatan Jenjang & Kelas Belajar
+                                    </p>
+
+                                    <div className="grid gap-3.5 sm:grid-cols-3">
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="reg_level">
+                                                Jenjang Pendidikan
+                                            </Label>
+                                            <select
+                                                id="reg_level"
+                                                value={
+                                                    regForm.data
+                                                        .education_level_id
+                                                }
+                                                onChange={(e) =>
+                                                    handleLevelChangeOnReg(
+                                                        Number(e.target.value),
+                                                    )
+                                                }
+                                                className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A]"
+                                            >
+                                                {levels.map((l) => (
+                                                    <option
+                                                        key={l.id}
+                                                        value={l.id}
+                                                    >
+                                                        {l.name} —{' '}
+                                                        {formatRupiah(
+                                                            l.monthly_fee,
+                                                        )}
+                                                        /bln
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+
+                                        <div className="grid gap-1.5 sm:col-span-2">
+                                            <Label htmlFor="reg_class">
+                                                Pilih Kelas & Jadwal Tersedia
+                                            </Label>
+                                            <select
+                                                id="reg_class"
+                                                value={
+                                                    regForm.data.study_class_id
+                                                }
+                                                onChange={(e) =>
+                                                    regForm.setData(
+                                                        'study_class_id',
+                                                        Number(e.target.value),
+                                                    )
+                                                }
+                                                required
+                                                className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A]"
+                                            >
+                                                {filteredClassesForReg.length ===
+                                                    0 && (
+                                                    <option value="">
+                                                        -- Tidak ada kelas
+                                                        dengan sisa slot di
+                                                        jenjang ini --
+                                                    </option>
+                                                )}
+                                                {filteredClassesForReg.map(
+                                                    (c) => (
+                                                        <option
+                                                            key={c.id}
+                                                            value={c.id}
+                                                        >
+                                                            {c.name} |{' '}
+                                                            {c.days.join(', ')}{' '}
+                                                            ({c.start_time}-
+                                                            {c.end_time}) | Sisa{' '}
+                                                            {c.remaining_quota}{' '}
+                                                            slot
+                                                        </option>
+                                                    ),
+                                                )}
+                                            </select>
+                                            <InputError
+                                                message={
+                                                    regForm.errors
+                                                        .study_class_id
+                                                }
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
 
-                            <div className="grid gap-1.5">
-                                <Label>Asal Sekolah (Opsional)</Label>
-                                <Input
-                                    value={regForm.data.school_name}
-                                    onChange={(e) =>
-                                        regForm.setData(
-                                            'school_name',
-                                            e.target.value,
-                                        )
-                                    }
-                                    placeholder="Contoh: SMPN 1"
-                                    className="h-11 rounded-xl"
-                                />
-                            </div>
-
-                            <div className="grid gap-1.5">
-                                <Label>Nama Wali Murid</Label>
-                                <Input
-                                    value={regForm.data.guardian_name}
-                                    onChange={(e) =>
-                                        regForm.setData(
-                                            'guardian_name',
-                                            e.target.value,
-                                        )
-                                    }
-                                    required
-                                    placeholder="Nama Ayah / Ibu / Wali"
-                                    className="h-11 rounded-xl"
-                                />
-                                <InputError
-                                    message={regForm.errors.guardian_name}
-                                />
-                            </div>
-
-                            <div className="grid gap-1.5">
-                                <Label>Nomor WhatsApp Wali Murid (Aktif)</Label>
-                                <Input
-                                    value={regForm.data.guardian_phone}
-                                    onChange={(e) =>
-                                        regForm.setData(
-                                            'guardian_phone',
-                                            e.target.value,
-                                        )
-                                    }
-                                    required
-                                    placeholder="0812xxxxxxxx"
-                                    className="h-11 rounded-xl font-mono"
-                                />
-                                <InputError
-                                    message={regForm.errors.guardian_phone}
-                                />
-                            </div>
-
-                            <div className="grid gap-1.5">
-                                <Label>Alamat Tempat Tinggal</Label>
-                                <Input
-                                    value={regForm.data.address}
-                                    onChange={(e) =>
-                                        regForm.setData(
-                                            'address',
-                                            e.target.value,
-                                        )
-                                    }
-                                    placeholder="Alamat rumah"
-                                    className="h-11 rounded-xl"
-                                />
-                            </div>
-                        </div>
-
-                        <div className="flex flex-col-reverse justify-end gap-2 pt-2 sm:flex-row">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                className="h-11 rounded-xl"
-                                onClick={() => setShowRegisterForm(false)}
-                            >
-                                Batal
-                            </Button>
-                            <Button
-                                type="submit"
-                                disabled={
-                                    regForm.processing ||
-                                    filteredClassesForReg.length === 0
-                                }
-                                className="h-11 rounded-xl bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
-                            >
-                                {regForm.processing
-                                    ? 'Memproses Pendaftaran...'
-                                    : 'Simpan Pendaftaran & Terima SPP Awal'}
-                            </Button>
-                        </div>
-                    </form>
-                )}
-
-                {editing && (
-                    <form
-                        onSubmit={submitEdit}
-                        className="space-y-4 rounded-2xl border-2 border-[#E2A829] bg-white p-5 sm:p-6"
-                    >
-                        <h3 className="font-display text-base font-bold text-[#0F172A]">
-                            Edit Biodata Murid: {editing.name} (
-                            {editing.student_code})
-                        </h3>
-                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                            <div className="grid gap-1.5">
-                                <Label>Nama Murid</Label>
-                                <Input
-                                    value={editForm.data.name}
-                                    onChange={(e) =>
-                                        editForm.setData('name', e.target.value)
-                                    }
-                                    className="h-11 rounded-xl"
-                                />
-                            </div>
-                            <div className="grid gap-1.5">
-                                <Label>Tanggal Lahir</Label>
-                                <Input
-                                    type="date"
-                                    value={editForm.data.birth_date}
-                                    onChange={(e) =>
-                                        editForm.setData(
-                                            'birth_date',
-                                            e.target.value,
-                                        )
-                                    }
-                                    className="h-11 rounded-xl font-mono"
-                                />
-                            </div>
-                            <div className="grid gap-1.5">
-                                <Label>Status Aktif</Label>
-                                <select
-                                    value={editForm.data.is_active ? '1' : '0'}
-                                    onChange={(e) =>
-                                        editForm.setData(
-                                            'is_active',
-                                            e.target.value === '1',
-                                        )
-                                    }
-                                    className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
+                            <div className="flex flex-col-reverse gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5 sm:flex-row sm:justify-end sm:px-7 sm:py-4">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setShowRegisterModal(false)}
+                                    className="h-11 rounded-xl border-[#CBD5E1] bg-white px-5 font-semibold text-[#0F172A]"
                                 >
-                                    <option value="1">Aktif Belajar</option>
-                                    <option value="0">
-                                        Nonaktif / Berhenti
-                                    </option>
-                                </select>
-                            </div>
-                            <div className="grid gap-1.5">
-                                <Label>Nama Wali</Label>
-                                <Input
-                                    value={editForm.data.guardian_name}
-                                    onChange={(e) =>
-                                        editForm.setData(
-                                            'guardian_name',
-                                            e.target.value,
-                                        )
+                                    Batal
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    disabled={
+                                        regForm.processing ||
+                                        filteredClassesForReg.length === 0
                                     }
-                                    className="h-11 rounded-xl"
-                                />
-                            </div>
-                            <div className="grid gap-1.5">
-                                <Label>No. WA Wali</Label>
-                                <Input
-                                    value={editForm.data.guardian_phone}
-                                    onChange={(e) =>
-                                        editForm.setData(
-                                            'guardian_phone',
-                                            e.target.value,
-                                        )
-                                    }
-                                    className="h-11 rounded-xl font-mono"
-                                />
-                            </div>
-                            <div className="grid gap-1.5">
-                                <Label>Kelas Aktif</Label>
-                                <select
-                                    value={editForm.data.study_class_id}
-                                    onChange={(e) =>
-                                        editForm.setData(
-                                            'study_class_id',
-                                            e.target.value
-                                                ? Number(e.target.value)
-                                                : '',
-                                        )
-                                    }
-                                    className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
+                                    className="h-11 rounded-xl bg-[#E2A829] px-6 font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
                                 >
-                                    <option value="">-- Pilih Kelas --</option>
-                                    {classes
-                                        .filter(
-                                            (c) =>
-                                                c.education_level_id ===
-                                                Number(
-                                                    editForm.data
-                                                        .education_level_id,
-                                                ),
-                                        )
-                                        .map((c) => (
-                                            <option key={c.id} value={c.id}>
-                                                {c.name} (Sisa{' '}
-                                                {c.remaining_quota})
+                                    {regForm.processing
+                                        ? 'Memproses Pendaftaran...'
+                                        : 'Simpan Pendaftaran & Terima SPP Awal'}
+                                </Button>
+                            </div>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+
+                {/* ==================== MODAL EDIT BIODATA MURID ==================== */}
+                <Dialog
+                    open={editing !== null}
+                    onOpenChange={(open) => {
+                        if (!open) setEditing(null);
+                    }}
+                >
+                    <DialogContent className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-0 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.32)] sm:rounded-3xl">
+                        <DialogHeader className="border-b border-[#E2E8F0] bg-white px-5 py-4 pr-12 text-left sm:px-7 sm:py-5">
+                            <DialogTitle className="font-display text-lg font-bold text-[#0F172A]">
+                                Edit Biodata Murid: {editing?.name}{' '}
+                                <span className="font-mono text-sm text-[#64748B]">
+                                    ({editing?.student_code})
+                                </span>
+                            </DialogTitle>
+                            <DialogDescription className="text-xs text-[#64748B]">
+                                Perbarui biodata pribadi murid, alamat, kontak
+                                wali, serta penempatan kelas aktif.
+                            </DialogDescription>
+                        </DialogHeader>
+
+                        <form
+                            onSubmit={submitEdit}
+                            className="flex min-h-0 flex-1 flex-col"
+                        >
+                            <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-7">
+                                <div className="grid gap-3.5 sm:grid-cols-2">
+                                    <div className="grid gap-1.5 sm:col-span-2">
+                                        <Label>Nama Lengkap Murid</Label>
+                                        <Input
+                                            value={editForm.data.name}
+                                            onChange={(e) =>
+                                                editForm.setData(
+                                                    'name',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            required
+                                            className="h-11 rounded-xl"
+                                        />
+                                    </div>
+
+                                    <div className="grid gap-1.5">
+                                        <Label>Jenis Kelamin</Label>
+                                        <select
+                                            value={editForm.data.gender}
+                                            onChange={(e) =>
+                                                editForm.setData(
+                                                    'gender',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
+                                        >
+                                            <option value="">
+                                                -- Pilih --
                                             </option>
-                                        ))}
-                                </select>
+                                            <option value="Laki-laki">
+                                                Laki-laki
+                                            </option>
+                                            <option value="Perempuan">
+                                                Perempuan
+                                            </option>
+                                        </select>
+                                    </div>
+
+                                    <div className="grid gap-1.5">
+                                        <Label>Agama</Label>
+                                        <select
+                                            value={editForm.data.religion}
+                                            onChange={(e) =>
+                                                editForm.setData(
+                                                    'religion',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
+                                        >
+                                            <option value="">
+                                                -- Pilih --
+                                            </option>
+                                            {RELIGION_OPTIONS.map((rel) => (
+                                                <option key={rel} value={rel}>
+                                                    {rel}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div className="grid gap-1.5">
+                                        <Label>Tempat Lahir</Label>
+                                        <Input
+                                            value={editForm.data.birth_place}
+                                            onChange={(e) =>
+                                                editForm.setData(
+                                                    'birth_place',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="h-11 rounded-xl"
+                                        />
+                                    </div>
+
+                                    <div className="grid gap-1.5">
+                                        <Label>Tanggal Lahir</Label>
+                                        <Input
+                                            type="date"
+                                            value={editForm.data.birth_date}
+                                            onChange={(e) =>
+                                                editForm.setData(
+                                                    'birth_date',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            required
+                                            className="h-11 rounded-xl font-mono"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="grid gap-3.5 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:grid-cols-3">
+                                    <div className="grid gap-1.5 sm:col-span-3">
+                                        <Label>Nama Jalan</Label>
+                                        <Input
+                                            value={editForm.data.street_address}
+                                            onChange={(e) =>
+                                                editForm.setData(
+                                                    'street_address',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="h-11 rounded-xl bg-white"
+                                        />
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label>Kelurahan</Label>
+                                        <Input
+                                            value={editForm.data.village}
+                                            onChange={(e) =>
+                                                editForm.setData(
+                                                    'village',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="h-11 rounded-xl bg-white"
+                                        />
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label>Kecamatan</Label>
+                                        <Input
+                                            value={editForm.data.district}
+                                            onChange={(e) =>
+                                                editForm.setData(
+                                                    'district',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="h-11 rounded-xl bg-white"
+                                        />
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label>Kode Pos</Label>
+                                        <Input
+                                            value={editForm.data.postal_code}
+                                            onChange={(e) =>
+                                                editForm.setData(
+                                                    'postal_code',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="h-11 rounded-xl bg-white font-mono"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="grid gap-3.5 sm:grid-cols-2">
+                                    <div className="grid gap-1.5">
+                                        <Label>
+                                            Nomor Pribadi Murid (Opsional)
+                                        </Label>
+                                        <Input
+                                            value={editForm.data.student_phone}
+                                            onChange={(e) =>
+                                                editForm.setData(
+                                                    'student_phone',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            placeholder="Kosongkan jika tidak punya"
+                                            className="h-11 rounded-xl font-mono"
+                                        />
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label>
+                                            Email Pribadi Murid (Opsional)
+                                        </Label>
+                                        <Input
+                                            type="email"
+                                            value={editForm.data.student_email}
+                                            onChange={(e) =>
+                                                editForm.setData(
+                                                    'student_email',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            placeholder="Kosongkan jika tidak punya"
+                                            className="h-11 rounded-xl font-mono"
+                                        />
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label>Nama Orang Tua / Wali</Label>
+                                        <Input
+                                            value={editForm.data.guardian_name}
+                                            onChange={(e) =>
+                                                editForm.setData(
+                                                    'guardian_name',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            required
+                                            className="h-11 rounded-xl"
+                                        />
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label>Nomor Telepon Wali</Label>
+                                        <Input
+                                            value={editForm.data.guardian_phone}
+                                            onChange={(e) =>
+                                                editForm.setData(
+                                                    'guardian_phone',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            required
+                                            className="h-11 rounded-xl font-mono"
+                                        />
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label>Kelas Aktif</Label>
+                                        <select
+                                            value={editForm.data.study_class_id}
+                                            onChange={(e) =>
+                                                editForm.setData(
+                                                    'study_class_id',
+                                                    e.target.value
+                                                        ? Number(e.target.value)
+                                                        : '',
+                                                )
+                                            }
+                                            className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
+                                        >
+                                            <option value="">
+                                                -- Pilih Kelas --
+                                            </option>
+                                            {classes
+                                                .filter(
+                                                    (c) =>
+                                                        c.education_level_id ===
+                                                        Number(
+                                                            editForm.data
+                                                                .education_level_id,
+                                                        ),
+                                                )
+                                                .map((c) => (
+                                                    <option
+                                                        key={c.id}
+                                                        value={c.id}
+                                                    >
+                                                        {c.name} (Sisa{' '}
+                                                        {c.remaining_quota})
+                                                    </option>
+                                                ))}
+                                        </select>
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label>Status Keaktifan</Label>
+                                        <select
+                                            value={
+                                                editForm.data.is_active
+                                                    ? '1'
+                                                    : '0'
+                                            }
+                                            onChange={(e) =>
+                                                editForm.setData(
+                                                    'is_active',
+                                                    e.target.value === '1',
+                                                )
+                                            }
+                                            className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
+                                        >
+                                            <option value="1">
+                                                Aktif Belajar
+                                            </option>
+                                            <option value="0">
+                                                Nonaktif / Berhenti
+                                            </option>
+                                        </select>
+                                    </div>
+                                </div>
                             </div>
-                        </div>
-                        <div className="flex flex-col-reverse gap-2 sm:flex-row">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                className="h-10 rounded-xl"
-                                onClick={() => setEditing(null)}
-                            >
-                                Batal
-                            </Button>
-                            <Button
-                                type="submit"
-                                className="h-10 rounded-xl bg-[#E2A829] font-semibold text-[#0F172A]"
-                            >
-                                Simpan Perubahan
-                            </Button>
-                        </div>
-                    </form>
-                )}
+
+                            <div className="flex flex-col-reverse gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5 sm:flex-row sm:justify-end sm:px-7 sm:py-4">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="h-11 rounded-xl bg-white px-5 font-semibold text-[#0F172A]"
+                                    onClick={() => setEditing(null)}
+                                >
+                                    Batal
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    disabled={editForm.processing}
+                                    className="h-11 rounded-xl bg-[#E2A829] px-6 font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                                >
+                                    {editForm.processing
+                                        ? 'Menyimpan...'
+                                        : 'Simpan Perubahan'}
+                                </Button>
+                            </div>
+                        </form>
+                    </DialogContent>
+                </Dialog>
 
                 <section className="rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:p-6">
                     <form
@@ -730,7 +1326,7 @@ export default function StudentsIndex({
                                         { preserveState: true },
                                     )
                                 }
-                                className={`h-9 rounded-lg px-3 text-xs font-semibold ${
+                                className={`h-11 rounded-lg px-3 text-xs font-semibold ${
                                     filters.level_id === ''
                                         ? 'bg-[#0F172A] text-white'
                                         : 'bg-[#F1F5F9] text-[#475569]'
@@ -749,7 +1345,7 @@ export default function StudentsIndex({
                                             { preserveState: true },
                                         )
                                     }
-                                    className={`h-9 rounded-lg px-3 text-xs font-semibold ${
+                                    className={`h-11 rounded-lg px-3 text-xs font-semibold ${
                                         filters.level_id === String(l.id)
                                             ? 'bg-[#0F172A] text-white'
                                             : 'bg-[#F1F5F9] text-[#475569]'
@@ -765,12 +1361,12 @@ export default function StudentsIndex({
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                                 placeholder="Cari kode R26..., nama, wali, WA..."
-                                className="h-10 flex-1 rounded-xl lg:w-72"
+                                className="h-11 flex-1 rounded-xl lg:w-72"
                             />
                             <Button
                                 type="submit"
                                 variant="outline"
-                                className="h-10 shrink-0 rounded-xl px-3.5"
+                                className="h-11 shrink-0 rounded-xl px-3.5"
                             >
                                 <Search className="size-4" />
                             </Button>
@@ -836,7 +1432,7 @@ export default function StudentsIndex({
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        className="h-10 rounded-xl bg-white"
+                                        className="h-11 rounded-xl bg-white"
                                         onClick={() => startEdit(s)}
                                     >
                                         <Edit3 className="mr-1.5 size-3.5" />
@@ -846,7 +1442,7 @@ export default function StudentsIndex({
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        className="h-10 rounded-xl bg-white"
+                                        className="h-11 rounded-xl bg-white"
                                         onClick={() => {
                                             if (
                                                 confirm(
@@ -875,13 +1471,13 @@ export default function StudentsIndex({
                                     <th className="px-3.5 py-3">
                                         Kode & Email Login
                                     </th>
-                                    <th className="px-3.5 py-3">Nama Murid</th>
+                                    <th className="px-3.5 py-3">
+                                        Biodata Murid
+                                    </th>
                                     <th className="px-3.5 py-3">
                                         Jenjang & Kelas
                                     </th>
-                                    <th className="px-3.5 py-3">
-                                        Wali & WhatsApp
-                                    </th>
+                                    <th className="px-3.5 py-3">Wali Murid</th>
                                     <th className="px-3.5 py-3 text-right">
                                         Aksi
                                     </th>
@@ -906,10 +1502,13 @@ export default function StudentsIndex({
                                                 {s.name}
                                             </p>
                                             <p className="text-xs text-[#64748B]">
-                                                Lahir:{' '}
+                                                {s.birth_place
+                                                    ? `${s.birth_place}, `
+                                                    : ''}
                                                 <span className="font-mono">
                                                     {s.birth_date ?? '-'}
                                                 </span>
+                                                {s.gender && ` • ${s.gender}`}
                                                 {!s.is_active && (
                                                     <span className="ml-2 rounded bg-[#FFF1F2] px-1.5 py-0.5 text-[10px] font-bold text-[#BE123C]">
                                                         NONAKTIF

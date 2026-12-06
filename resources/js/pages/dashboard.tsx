@@ -251,7 +251,7 @@ export default function Dashboard({
                                     {studentStats.unpaidCount > 0 ? (
                                         <Link
                                             href="/student/invoices"
-                                            className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#E2A829] px-3.5 py-2 text-xs font-bold text-[#0F172A] transition-colors hover:bg-[#CA8A04]"
+                                            className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#E2A829] px-3.5 py-2 text-xs font-bold text-[#0F172A] transition-colors hover:bg-[#CA8A04]"
                                         >
                                             <Wallet className="size-3.5 shrink-0" />
                                             <span>
@@ -269,7 +269,7 @@ export default function Dashboard({
                                     ) : (
                                         <Link
                                             href="/student/invoices"
-                                            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20"
+                                            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20"
                                         >
                                             <CheckCircle2 className="size-3.5 shrink-0" />
                                             <span>SPP Terkini Lunas</span>
@@ -279,7 +279,7 @@ export default function Dashboard({
                                     {studentStats.canEvaluateMentor && (
                                         <Link
                                             href="/evaluations"
-                                            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#FECDD3]/30 bg-[#FFF1F2]/10 px-3.5 py-2 text-xs font-semibold text-[#FECDD3] transition-colors hover:bg-[#FFF1F2]/20"
+                                            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#FECDD3]/30 bg-[#FFF1F2]/10 px-3.5 py-2 text-xs font-semibold text-[#FECDD3] transition-colors hover:bg-[#FFF1F2]/20"
                                         >
                                             <MessageSquareText className="size-3.5 shrink-0" />
                                             <span>
@@ -545,7 +545,7 @@ export default function Dashboard({
                                     asChild
                                     variant="outline"
                                     size="sm"
-                                    className="h-9 rounded-xl text-xs font-semibold"
+                                    className="h-11 rounded-xl text-xs font-semibold"
                                 >
                                     <Link href="/grades">Lihat Nilai</Link>
                                 </Button>
@@ -553,7 +553,7 @@ export default function Dashboard({
                                     asChild
                                     variant="outline"
                                     size="sm"
-                                    className="h-9 rounded-xl text-xs font-semibold"
+                                    className="h-11 rounded-xl text-xs font-semibold"
                                 >
                                     <Link href="/schedule-requests">
                                         Pindah Jadwal
@@ -770,7 +770,7 @@ export default function Dashboard({
                                 {todayLabel}
                             </span>
                         </div>
-                        <h1 className="font-display text-[clamp(1.375rem,2.4vw,1.875rem)] leading-tight font-bold text-[#0F172A]">
+                        <h1 className="font-display text-[clamp(1.5rem,2.5vw,2rem)] leading-tight font-bold tracking-tight text-[#0F172A]">
                             Selamat datang, {auth.user.name}
                         </h1>
                         <p className="truncate text-sm text-[#475569]">
@@ -787,7 +787,7 @@ export default function Dashboard({
                                 asChild
                                 className="h-11 w-full rounded-xl bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04] sm:w-auto"
                             >
-                                <Link href="/students">
+                                <Link href="/students?register=1">
                                     <UserPlus className="mr-1.5 size-4" />
                                     Daftar Murid Baru
                                 </Link>
@@ -1096,7 +1096,7 @@ export default function Dashboard({
                                                 <Button
                                                     asChild
                                                     size="sm"
-                                                    className={`h-10 rounded-xl ${
+                                                    className={`h-11 rounded-xl ${
                                                         cls.checked_in
                                                             ? 'bg-[#ECFDF5] font-semibold text-[#047857] hover:bg-[#D1FAE5]'
                                                             : 'bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]'
@@ -1113,7 +1113,7 @@ export default function Dashboard({
                                                     asChild
                                                     size="sm"
                                                     variant="outline"
-                                                    className="h-10 rounded-xl"
+                                                    className="h-11 rounded-xl"
                                                 >
                                                     <Link
                                                         href={`/attendance?class_id=${cls.id}`}

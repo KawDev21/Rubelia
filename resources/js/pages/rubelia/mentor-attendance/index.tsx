@@ -217,7 +217,7 @@ export default function MentorAttendanceIndex({
             <div className="space-y-6">
                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                     <div>
-                        <h1 className="font-display text-[clamp(1.375rem,2.3vw,1.75rem)] font-bold tracking-tight text-[#0F172A]">
+                        <h1 className="font-display text-[clamp(1.5rem,2.5vw,2rem)] leading-tight font-bold tracking-tight text-[#0F172A]">
                             {isMentor
                                 ? 'Absensi Kehadiran Mentor per Sesi'
                                 : 'Pantauan Absensi Koordinat Mentor per Sesi'}
@@ -233,7 +233,7 @@ export default function MentorAttendanceIndex({
                         <Button
                             asChild
                             variant="outline"
-                            className="h-10 rounded-xl"
+                            className="h-11 rounded-xl"
                         >
                             <a href="/exports/mentor-attendance/pdf">
                                 <Download className="mr-1.5 size-4" />
@@ -243,7 +243,7 @@ export default function MentorAttendanceIndex({
                         <Button
                             asChild
                             variant="outline"
-                            className="h-10 rounded-xl"
+                            className="h-11 rounded-xl"
                         >
                             <a href="/exports/mentor-attendance/excel">
                                 <FileSpreadsheet className="mr-1.5 size-4" />

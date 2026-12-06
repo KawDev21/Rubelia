@@ -6,11 +6,19 @@ import {
     RotateCcw,
     Search,
     UserCheck,
+    UserPlus,
 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatRupiah, roleLabel } from '@/lib/rubelia';
@@ -43,6 +51,7 @@ export default function StaffIndex({
     filters,
     createdCredentials,
 }: Props) {
+    const [showCreateModal, setShowCreateModal] = useState(false);
     const [editing, setEditing] = useState<StaffRow | null>(null);
     const [searchText, setSearchText] = useState(filters.search);
 
@@ -79,13 +88,16 @@ export default function StaffIndex({
     const submitCreate = (e: React.FormEvent) => {
         e.preventDefault();
         createForm.post('/staff-accounts', {
-            onSuccess: () =>
+            preserveScroll: true,
+            onSuccess: () => {
                 createForm.reset(
                     'name',
                     'birth_date',
                     'phone',
                     'specialization',
-                ),
+                );
+                setShowCreateModal(false);
+            },
         });
     };
 
@@ -93,6 +105,7 @@ export default function StaffIndex({
         e.preventDefault();
         if (!editing) return;
         editForm.put(`/staff-accounts/${editing.id}`, {
+            preserveScroll: true,
             onSuccess: () => setEditing(null),
         });
     };
@@ -109,15 +122,26 @@ export default function StaffIndex({
             <Head title="Akun Staf & Mentor" />
 
             <div className="space-y-6">
-                <div>
-                    <h1 className="font-display text-2xl font-bold text-[#0F172A]">
-                        Kelola Akun Owner, Admin & Mentor
-                    </h1>
-                    <p className="text-sm text-[#475569]">
-                        Email dibuat otomatis tanpa spasi sesuai domain peran
-                        dan password awal diambil dari tanggal lahir (
-                        <span className="font-mono">ddmmyyyy</span>).
-                    </p>
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                    <div>
+                        <h1 className="font-display text-[clamp(1.5rem,2.5vw,2rem)] leading-tight font-bold tracking-tight text-[#0F172A]">
+                            Kelola Akun Owner, Admin & Mentor
+                        </h1>
+                        <p className="text-sm text-[#475569]">
+                            Email dibuat otomatis tanpa spasi sesuai domain
+                            peran dan password awal diambil dari tanggal lahir (
+                            <span className="font-mono">ddmmyyyy</span>).
+                        </p>
+                    </div>
+
+                    <Button
+                        type="button"
+                        onClick={() => setShowCreateModal(true)}
+                        className="h-11 w-full rounded-xl bg-[#E2A829] px-5 font-semibold text-[#0F172A] hover:bg-[#CA8A04] sm:w-auto"
+                    >
+                        <UserPlus className="mr-1.5 size-4" />
+                        Tambah Akun Staf / Mentor
+                    </Button>
                 </div>
 
                 {createdCredentials && (
@@ -149,7 +173,7 @@ export default function StaffIndex({
                                         createdCredentials.password,
                                     )
                                 }
-                                className="h-11 bg-[#0F172A] text-white hover:bg-[#1E293B]"
+                                className="h-11 rounded-xl bg-[#0F172A] text-white hover:bg-[#1E293B]"
                             >
                                 <Copy className="mr-1.5 size-4" />
                                 Salin Akun
@@ -158,227 +182,226 @@ export default function StaffIndex({
                     </div>
                 )}
 
-                <div className="grid items-start gap-6 lg:grid-cols-[380px_1fr]">
-                    <form
-                        onSubmit={submitCreate}
-                        className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6 lg:sticky lg:top-24"
-                    >
-                        <h2 className="font-display text-lg font-bold text-[#0F172A]">
-                            Tambah Akun Staf / Mentor Baru
-                        </h2>
+                {/* MODAL TAMBAH AKUN STAF / MENTOR */}
+                <Dialog
+                    open={showCreateModal}
+                    onOpenChange={setShowCreateModal}
+                >
+                    <DialogContent className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-lg flex-col gap-0 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-0 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.32)] sm:rounded-3xl">
+                        <DialogHeader className="border-b border-[#E2E8F0] bg-white px-5 py-4 pr-12 text-left sm:px-6 sm:py-5">
+                            <DialogTitle className="font-display text-lg font-bold text-[#0F172A]">
+                                Tambah Akun Staf / Mentor Baru
+                            </DialogTitle>
+                            <DialogDescription className="text-xs text-[#64748B]">
+                                Email domain resmi dan password awal tanggal
+                                lahir akan digenerate secara otomatis.
+                            </DialogDescription>
+                        </DialogHeader>
 
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="role">Peran Akun</Label>
-                            <select
-                                id="role"
-                                value={createForm.data.role}
-                                onChange={(e) =>
-                                    createForm.setData(
-                                        'role',
-                                        e.target.value as
-                                            | 'master'
-                                            | 'admin'
-                                            | 'mentor',
-                                    )
-                                }
-                                className="h-11 rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
-                            >
-                                <option value="mentor">
-                                    Mentor (@mentor.rubelia.com)
-                                </option>
-                                <option value="admin">
-                                    Admin / Staff (@admin.rubelia.com)
-                                </option>
-                                <option value="master">
-                                    Master / Owner (@owner.rubelia.com)
-                                </option>
-                            </select>
-                            <InputError message={createForm.errors.role} />
-                        </div>
-
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="name">Nama Lengkap</Label>
-                            <Input
-                                id="name"
-                                value={createForm.data.name}
-                                onChange={(e) =>
-                                    createForm.setData('name', e.target.value)
-                                }
-                                placeholder="Contoh: Sigit Hadi Pratama"
-                                required
-                                className="h-11"
-                            />
-                            <InputError message={createForm.errors.name} />
-                        </div>
-
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="birth_date">
-                                Tanggal Lahir (Password Awal)
-                            </Label>
-                            <Input
-                                id="birth_date"
-                                type="date"
-                                value={createForm.data.birth_date}
-                                onChange={(e) =>
-                                    createForm.setData(
-                                        'birth_date',
-                                        e.target.value,
-                                    )
-                                }
-                                required
-                                className="h-11 font-mono"
-                            />
-                            <InputError
-                                message={createForm.errors.birth_date}
-                            />
-                        </div>
-
-                        <div className="grid gap-1.5">
-                            <Label htmlFor="phone">Nomor WhatsApp</Label>
-                            <Input
-                                id="phone"
-                                value={createForm.data.phone}
-                                onChange={(e) =>
-                                    createForm.setData('phone', e.target.value)
-                                }
-                                placeholder="0812xxxxxxxx"
-                                className="h-11 font-mono"
-                            />
-                            <InputError message={createForm.errors.phone} />
-                        </div>
-
-                        {createForm.data.role === 'mentor' && (
-                            <>
+                        <form
+                            onSubmit={submitCreate}
+                            className="flex min-h-0 flex-1 flex-col"
+                        >
+                            <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
                                 <div className="grid gap-1.5">
-                                    <Label htmlFor="fee_per_session">
-                                        Tarif Honor per Sesi (Rp)
-                                    </Label>
-                                    <Input
-                                        id="fee_per_session"
-                                        type="number"
-                                        min={0}
-                                        value={createForm.data.fee_per_session}
+                                    <Label htmlFor="role">Peran Akun</Label>
+                                    <select
+                                        id="role"
+                                        value={createForm.data.role}
                                         onChange={(e) =>
                                             createForm.setData(
-                                                'fee_per_session',
-                                                Number(e.target.value),
+                                                'role',
+                                                e.target.value as
+                                                    | 'master'
+                                                    | 'admin'
+                                                    | 'mentor',
                                             )
                                         }
-                                        className="h-11 font-mono"
-                                    />
+                                        className="h-11 rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
+                                    >
+                                        <option value="mentor">
+                                            Mentor (@mentor.rubelia.com)
+                                        </option>
+                                        <option value="admin">
+                                            Admin / Staff (@admin.rubelia.com)
+                                        </option>
+                                        <option value="master">
+                                            Master / Owner (@owner.rubelia.com)
+                                        </option>
+                                    </select>
                                     <InputError
-                                        message={
-                                            createForm.errors.fee_per_session
-                                        }
+                                        message={createForm.errors.role}
                                     />
                                 </div>
+
                                 <div className="grid gap-1.5">
-                                    <Label htmlFor="specialization">
-                                        Bidang Mengajar
-                                    </Label>
+                                    <Label htmlFor="name">Nama Lengkap</Label>
                                     <Input
-                                        id="specialization"
-                                        value={createForm.data.specialization}
+                                        id="name"
+                                        value={createForm.data.name}
                                         onChange={(e) =>
                                             createForm.setData(
-                                                'specialization',
+                                                'name',
                                                 e.target.value,
                                             )
                                         }
-                                        placeholder="Contoh: Matematika SMP & SMA"
-                                        className="h-11"
+                                        placeholder="Contoh: Sigit Hadi Pratama"
+                                        required
+                                        className="h-11 rounded-xl"
+                                    />
+                                    <InputError
+                                        message={createForm.errors.name}
                                     />
                                 </div>
-                            </>
-                        )}
 
-                        <Button
-                            type="submit"
-                            disabled={createForm.processing}
-                            className="h-11 w-full bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
-                        >
-                            <Plus className="mr-1.5 size-4" />
-                            {createForm.processing
-                                ? 'Membuat Akun...'
-                                : 'Buat & Generate Email Akun'}
-                        </Button>
-                    </form>
-
-                    <div className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
-                        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                            <div className="flex flex-wrap gap-1.5">
-                                {['all', 'mentor', 'admin', 'master'].map(
-                                    (r) => (
-                                        <button
-                                            key={r}
-                                            type="button"
-                                            onClick={() =>
-                                                router.get(
-                                                    '/staff-accounts',
-                                                    {
-                                                        role: r,
-                                                        search: searchText,
-                                                    },
-                                                    { preserveState: true },
+                                <div className="grid gap-3.5 sm:grid-cols-2">
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="birth_date">
+                                            Tanggal Lahir (Password Awal)
+                                        </Label>
+                                        <Input
+                                            id="birth_date"
+                                            type="date"
+                                            value={createForm.data.birth_date}
+                                            onChange={(e) =>
+                                                createForm.setData(
+                                                    'birth_date',
+                                                    e.target.value,
                                                 )
                                             }
-                                            className={`h-9 rounded-lg px-3 text-xs font-semibold transition-colors ${
-                                                filters.role === r
-                                                    ? 'bg-[#0F172A] text-white'
-                                                    : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'
-                                            }`}
-                                        >
-                                            {r === 'all'
-                                                ? 'Semua Peran'
-                                                : roleLabel(r)}
-                                        </button>
-                                    ),
+                                            required
+                                            className="h-11 rounded-xl font-mono"
+                                        />
+                                        <InputError
+                                            message={
+                                                createForm.errors.birth_date
+                                            }
+                                        />
+                                    </div>
+
+                                    <div className="grid gap-1.5">
+                                        <Label htmlFor="phone">
+                                            Nomor WhatsApp
+                                        </Label>
+                                        <Input
+                                            id="phone"
+                                            value={createForm.data.phone}
+                                            onChange={(e) =>
+                                                createForm.setData(
+                                                    'phone',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            placeholder="0812xxxxxxxx"
+                                            className="h-11 rounded-xl font-mono"
+                                        />
+                                        <InputError
+                                            message={createForm.errors.phone}
+                                        />
+                                    </div>
+                                </div>
+
+                                {createForm.data.role === 'mentor' && (
+                                    <div className="grid gap-3.5 sm:grid-cols-2">
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="fee_per_session">
+                                                Tarif Honor per Sesi (Rp)
+                                            </Label>
+                                            <Input
+                                                id="fee_per_session"
+                                                type="number"
+                                                min={0}
+                                                value={
+                                                    createForm.data
+                                                        .fee_per_session
+                                                }
+                                                onChange={(e) =>
+                                                    createForm.setData(
+                                                        'fee_per_session',
+                                                        Number(e.target.value),
+                                                    )
+                                                }
+                                                className="h-11 rounded-xl font-mono"
+                                            />
+                                            <InputError
+                                                message={
+                                                    createForm.errors
+                                                        .fee_per_session
+                                                }
+                                            />
+                                        </div>
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="specialization">
+                                                Bidang Mengajar
+                                            </Label>
+                                            <Input
+                                                id="specialization"
+                                                value={
+                                                    createForm.data
+                                                        .specialization
+                                                }
+                                                onChange={(e) =>
+                                                    createForm.setData(
+                                                        'specialization',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                placeholder="Contoh: Matematika SMP & SMA"
+                                                className="h-11 rounded-xl"
+                                            />
+                                        </div>
+                                    </div>
                                 )}
                             </div>
 
-                            <form
-                                onSubmit={(e) => {
-                                    e.preventDefault();
-                                    router.get(
-                                        '/staff-accounts',
-                                        {
-                                            role: filters.role,
-                                            search: searchText,
-                                        },
-                                        { preserveState: true },
-                                    );
-                                }}
-                                className="flex gap-2"
-                            >
-                                <Input
-                                    value={searchText}
-                                    onChange={(e) =>
-                                        setSearchText(e.target.value)
-                                    }
-                                    placeholder="Cari nama / email..."
-                                    className="h-9 text-sm"
-                                />
+                            <div className="flex flex-col-reverse gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5 sm:flex-row sm:justify-end sm:px-6">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setShowCreateModal(false)}
+                                    className="h-11 rounded-xl bg-white px-5 font-semibold text-[#0F172A]"
+                                >
+                                    Batal
+                                </Button>
                                 <Button
                                     type="submit"
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-9"
+                                    disabled={createForm.processing}
+                                    className="h-11 rounded-xl bg-[#E2A829] px-6 font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
                                 >
-                                    <Search className="size-4" />
+                                    <Plus className="mr-1.5 size-4" />
+                                    {createForm.processing
+                                        ? 'Membuat Akun...'
+                                        : 'Buat & Generate Akun'}
                                 </Button>
-                            </form>
-                        </div>
+                            </div>
+                        </form>
+                    </DialogContent>
+                </Dialog>
 
-                        {editing && (
-                            <form
-                                onSubmit={submitEdit}
-                                className="space-y-3 rounded-xl border border-[#E2A829] bg-[#F8FAFC] p-4"
-                            >
-                                <p className="font-display text-sm font-bold text-[#0F172A]">
-                                    Edit Akun: {editing.name} ({editing.email})
-                                </p>
-                                <div className="grid gap-3 sm:grid-cols-2">
-                                    <div>
+                {/* MODAL EDIT AKUN STAF / MENTOR */}
+                <Dialog
+                    open={editing !== null}
+                    onOpenChange={(open) => {
+                        if (!open) setEditing(null);
+                    }}
+                >
+                    <DialogContent className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-lg flex-col gap-0 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-0 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.32)] sm:rounded-3xl">
+                        <DialogHeader className="border-b border-[#E2E8F0] bg-white px-5 py-4 pr-12 text-left sm:px-6 sm:py-5">
+                            <DialogTitle className="font-display text-lg font-bold text-[#0F172A]">
+                                Edit Akun: {editing?.name}
+                            </DialogTitle>
+                            <DialogDescription className="font-mono text-xs text-[#64748B]">
+                                {editing?.email}
+                            </DialogDescription>
+                        </DialogHeader>
+
+                        <form
+                            onSubmit={submitEdit}
+                            className="flex min-h-0 flex-1 flex-col"
+                        >
+                            <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+                                <div className="grid gap-3.5 sm:grid-cols-2">
+                                    <div className="grid gap-1.5 sm:col-span-2">
                                         <Label>Nama Lengkap</Label>
                                         <Input
                                             value={editForm.data.name}
@@ -388,10 +411,11 @@ export default function StaffIndex({
                                                     e.target.value,
                                                 )
                                             }
-                                            className="mt-1 h-10"
+                                            required
+                                            className="h-11 rounded-xl"
                                         />
                                     </div>
-                                    <div>
+                                    <div className="grid gap-1.5">
                                         <Label>Tanggal Lahir</Label>
                                         <Input
                                             type="date"
@@ -402,10 +426,10 @@ export default function StaffIndex({
                                                     e.target.value,
                                                 )
                                             }
-                                            className="mt-1 h-10 font-mono"
+                                            className="h-11 rounded-xl font-mono"
                                         />
                                     </div>
-                                    <div>
+                                    <div className="grid gap-1.5">
                                         <Label>No. WhatsApp</Label>
                                         <Input
                                             value={editForm.data.phone}
@@ -415,10 +439,10 @@ export default function StaffIndex({
                                                     e.target.value,
                                                 )
                                             }
-                                            className="mt-1 h-10 font-mono"
+                                            className="h-11 rounded-xl font-mono"
                                         />
                                     </div>
-                                    <div>
+                                    <div className="grid gap-1.5 sm:col-span-2">
                                         <Label>Status Akun</Label>
                                         <select
                                             value={
@@ -432,15 +456,15 @@ export default function StaffIndex({
                                                     e.target.value === '1',
                                                 )
                                             }
-                                            className="mt-1 h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm"
+                                            className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
                                         >
                                             <option value="1">Aktif</option>
                                             <option value="0">Nonaktif</option>
                                         </select>
                                     </div>
-                                    {editing.role === 'mentor' && (
+                                    {editing?.role === 'mentor' && (
                                         <>
-                                            <div>
+                                            <div className="grid gap-1.5">
                                                 <Label>
                                                     Tarif per Sesi (Rp)
                                                 </Label>
@@ -458,10 +482,10 @@ export default function StaffIndex({
                                                             ),
                                                         )
                                                     }
-                                                    className="mt-1 h-10 font-mono"
+                                                    className="h-11 rounded-xl font-mono"
                                                 />
                                             </div>
-                                            <div>
+                                            <div className="grid gap-1.5">
                                                 <Label>Bidang Mengajar</Label>
                                                 <Input
                                                     value={
@@ -474,102 +498,164 @@ export default function StaffIndex({
                                                             e.target.value,
                                                         )
                                                     }
-                                                    className="mt-1 h-10"
+                                                    className="h-11 rounded-xl"
                                                 />
                                             </div>
                                         </>
                                     )}
                                 </div>
-                                <div className="flex gap-2">
+                            </div>
+
+                            <div className="flex flex-col-reverse gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5 sm:flex-row sm:justify-end sm:px-6">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="h-11 rounded-xl bg-white px-5 font-semibold text-[#0F172A]"
+                                    onClick={() => setEditing(null)}
+                                >
+                                    Batal
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    disabled={editForm.processing}
+                                    className="h-11 rounded-xl bg-[#E2A829] px-6 font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                                >
+                                    Simpan Perubahan
+                                </Button>
+                            </div>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+
+                <div className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
+                    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                        <div className="flex flex-wrap gap-1.5">
+                            {['all', 'mentor', 'admin', 'master'].map((r) => (
+                                <button
+                                    key={r}
+                                    type="button"
+                                    onClick={() =>
+                                        router.get(
+                                            '/staff-accounts',
+                                            {
+                                                role: r,
+                                                search: searchText,
+                                            },
+                                            { preserveState: true },
+                                        )
+                                    }
+                                    className={`h-11 rounded-lg px-3 text-xs font-semibold transition-colors ${
+                                        filters.role === r
+                                            ? 'bg-[#0F172A] text-white'
+                                            : 'bg-[#F1F5F9] text-[#475569] hover:bg-[#E2E8F0]'
+                                    }`}
+                                >
+                                    {r === 'all' ? 'Semua Peran' : roleLabel(r)}
+                                </button>
+                            ))}
+                        </div>
+
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                router.get(
+                                    '/staff-accounts',
+                                    {
+                                        role: filters.role,
+                                        search: searchText,
+                                    },
+                                    { preserveState: true },
+                                );
+                            }}
+                            className="flex gap-2"
+                        >
+                            <Input
+                                value={searchText}
+                                onChange={(e) => setSearchText(e.target.value)}
+                                placeholder="Cari nama / email..."
+                                className="h-11 rounded-xl text-sm sm:w-64"
+                            />
+                            <Button
+                                type="submit"
+                                variant="outline"
+                                className="h-11 rounded-xl px-3.5"
+                            >
+                                <Search className="size-4" />
+                            </Button>
+                        </form>
+                    </div>
+
+                    <div className="divide-y divide-[#F1F5F9]">
+                        {staffList.map((row) => (
+                            <div
+                                key={row.id}
+                                className="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center"
+                            >
+                                <div className="space-y-0.5">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <span className="font-semibold text-[#0F172A]">
+                                            {row.name}
+                                        </span>
+                                        <span className="rounded bg-[#F1F5F9] px-2 py-0.5 text-xs font-semibold text-[#334155]">
+                                            {roleLabel(row.role)}
+                                        </span>
+                                        {!row.is_active && (
+                                            <span className="rounded bg-[#FFF1F2] px-2 py-0.5 text-xs font-semibold text-[#BE123C]">
+                                                Nonaktif
+                                            </span>
+                                        )}
+                                    </div>
+                                    <p className="font-mono text-xs text-[#475569]">
+                                        {row.email}
+                                    </p>
+                                    {row.role === 'mentor' && (
+                                        <p className="text-xs text-[#64748B]">
+                                            Honor:{' '}
+                                            <span className="font-mono font-semibold text-[#0F172A]">
+                                                {formatRupiah(
+                                                    row.fee_per_session,
+                                                )}
+                                            </span>
+                                            /sesi
+                                            {row.specialization &&
+                                                ` | ${row.specialization}`}
+                                        </p>
+                                    )}
+                                </div>
+                                <div className="flex flex-wrap gap-2">
                                     <Button
-                                        type="submit"
+                                        type="button"
+                                        variant="outline"
                                         size="sm"
-                                        className="bg-[#E2A829] font-semibold text-[#0F172A]"
+                                        className="h-11 rounded-xl"
+                                        onClick={() => startEdit(row)}
                                     >
-                                        Simpan Perubahan
+                                        <UserCheck className="mr-1 size-3.5" />
+                                        Edit
                                     </Button>
                                     <Button
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        onClick={() => setEditing(null)}
+                                        className="h-11 rounded-xl"
+                                        onClick={() => {
+                                            if (
+                                                confirm(
+                                                    `Reset password ${row.name} ke tanggal lahirnya?`,
+                                                )
+                                            ) {
+                                                router.post(
+                                                    `/staff-accounts/${row.id}/reset-password`,
+                                                );
+                                            }
+                                        }}
                                     >
-                                        Batal
+                                        <RotateCcw className="mr-1 size-3.5" />
+                                        Reset Password
                                     </Button>
                                 </div>
-                            </form>
-                        )}
-
-                        <div className="divide-y divide-[#F1F5F9]">
-                            {staffList.map((row) => (
-                                <div
-                                    key={row.id}
-                                    className="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center"
-                                >
-                                    <div className="space-y-0.5">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className="font-semibold text-[#0F172A]">
-                                                {row.name}
-                                            </span>
-                                            <span className="rounded bg-[#F1F5F9] px-2 py-0.5 text-xs font-semibold text-[#334155]">
-                                                {roleLabel(row.role)}
-                                            </span>
-                                            {!row.is_active && (
-                                                <span className="rounded bg-[#FFF1F2] px-2 py-0.5 text-xs font-semibold text-[#BE123C]">
-                                                    Nonaktif
-                                                </span>
-                                            )}
-                                        </div>
-                                        <p className="font-mono text-xs text-[#475569]">
-                                            {row.email}
-                                        </p>
-                                        {row.role === 'mentor' && (
-                                            <p className="text-xs text-[#64748B]">
-                                                Honor:{' '}
-                                                <span className="font-mono font-semibold text-[#0F172A]">
-                                                    {formatRupiah(
-                                                        row.fee_per_session,
-                                                    )}
-                                                </span>
-                                                /sesi
-                                                {row.specialization &&
-                                                    ` | ${row.specialization}`}
-                                            </p>
-                                        )}
-                                    </div>
-                                    <div className="flex flex-wrap gap-2">
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => startEdit(row)}
-                                        >
-                                            <UserCheck className="mr-1 size-3.5" />
-                                            Edit
-                                        </Button>
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() => {
-                                                if (
-                                                    confirm(
-                                                        `Reset password ${row.name} ke tanggal lahirnya?`,
-                                                    )
-                                                ) {
-                                                    router.post(
-                                                        `/staff-accounts/${row.id}/reset-password`,
-                                                    );
-                                                }
-                                            }}
-                                        >
-                                            <RotateCcw className="mr-1 size-3.5" />
-                                            Reset Password
-                                        </Button>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
+                            </div>
+                        ))}
                     </div>
                 </div>
             </div>

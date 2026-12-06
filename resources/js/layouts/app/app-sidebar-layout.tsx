@@ -31,7 +31,7 @@ function MobileBottomNav() {
                         <Link
                             key={tab.href}
                             href={tab.href}
-                            className={`relative flex min-h-[60px] flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold transition-colors ${
+                            className={`relative flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold transition-colors ${
                                 active ? 'text-[#0F172A]' : 'text-[#64748B]'
                             }`}
                         >
@@ -53,7 +53,7 @@ function MobileBottomNav() {
                 <button
                     type="button"
                     onClick={() => setOpenMobile(true)}
-                    className="relative flex min-h-[60px] flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold text-[#475569] active:bg-[#F8FAFC]"
+                    className="relative flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold text-[#475569] active:bg-[#F8FAFC]"
                 >
                     <Menu className="size-[18px] text-[#0F172A]" />
                     <span>Menu</span>
@@ -75,7 +75,7 @@ export default function AppSidebarLayout({
                 className="min-h-[100dvh] min-w-0 overflow-x-clip bg-[#F8FAFC] pb-24 md:pb-8"
             >
                 <AppSidebarHeader breadcrumbs={breadcrumbs} />
-                <div className="mx-auto w-full max-w-[1360px] px-4 py-4 sm:px-6 md:pt-4 md:pb-4">
+                <div className="mx-auto w-full max-w-[1360px] px-4 py-5 md:px-7 md:py-6 xl:px-10">
                     {children}
                 </div>
             </AppContent>

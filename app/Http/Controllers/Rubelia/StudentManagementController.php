@@ -15,6 +15,8 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -59,6 +61,15 @@ class StudentManagementController extends Controller
                 'level_slug' => $s->educationLevel->slug,
                 'guardian_name' => $s->guardian_name,
                 'guardian_phone' => $s->guardian_phone,
+                'gender' => $s->gender,
+                'religion' => $s->religion,
+                'birth_place' => $s->birth_place,
+                'street_address' => $s->street_address ?? $s->address,
+                'village' => $s->village,
+                'district' => $s->district,
+                'postal_code' => $s->postal_code,
+                'student_phone' => $s->student_phone,
+                'student_email' => $s->student_email,
                 'school_name' => $s->school_name,
                 'address' => $s->address,
                 'enrolled_at' => $s->enrolled_at->format('Y-m-d'),
@@ -108,11 +119,30 @@ class StudentManagementController extends Controller
         RubeliaAccountService $accounts,
         BillingService $billing
     ): RedirectResponse {
+        if (is_string($request->input('student_email'))) {
+            $trimmedEmail = trim($request->input('student_email'));
+            $request->merge(['student_email' => $trimmedEmail === '' ? null : Str::lower($trimmedEmail)]);
+        }
+
+        if (is_string($request->input('student_phone'))) {
+            $trimmedPhone = trim($request->input('student_phone'));
+            $request->merge(['student_phone' => $trimmedPhone === '' ? null : $trimmedPhone]);
+        }
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
+            'gender' => ['nullable', 'string', Rule::in(['Laki-laki', 'Perempuan'])],
+            'religion' => ['nullable', 'string', Rule::in(['Islam', 'Kristen Protestan', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'])],
+            'birth_place' => ['nullable', 'string', 'max:100'],
             'birth_date' => ['required', 'date'],
             'education_level_id' => ['required', 'exists:education_levels,id'],
             'study_class_id' => ['required', 'exists:study_classes,id'],
+            'street_address' => ['nullable', 'string', 'max:255'],
+            'village' => ['nullable', 'string', 'max:100'],
+            'district' => ['nullable', 'string', 'max:100'],
+            'postal_code' => ['nullable', 'string', 'max:15'],
+            'student_phone' => ['nullable', 'string', 'max:30'],
+            'student_email' => ['nullable', 'string', 'email', 'max:255'],
             'guardian_name' => ['required', 'string', 'max:120'],
             'guardian_phone' => ['required', 'string', 'max:30'],
             'school_name' => ['nullable', 'string', 'max:150'],
@@ -142,12 +172,26 @@ class StudentManagementController extends Controller
             $generated = $accounts->generateStudentCredentials($enrolledAt);
             $plainPassword = $accounts->birthDatePassword($validated['birth_date']);
 
+            $months = [
+                1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+                5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+                9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+            ];
+            $entryPeriod = $months[(int) $enrolledAt->format('n')].' '.$enrolledAt->format('Y');
+
+            $composedAddress = implode(', ', array_values(array_filter([
+                $validated['street_address'] ?? null,
+                ! empty($validated['village']) ? 'Kel. '.$validated['village'] : null,
+                ! empty($validated['district']) ? 'Kec. '.$validated['district'] : null,
+                $validated['postal_code'] ?? null,
+            ])));
+
             $user = User::query()->create([
                 'name' => $validated['name'],
                 'email' => $generated['email'],
                 'role' => 'student',
                 'birth_date' => $validated['birth_date'],
-                'phone' => $validated['guardian_phone'],
+                'phone' => ! empty($validated['student_phone']) ? $validated['student_phone'] : $validated['guardian_phone'],
                 'is_active' => true,
                 'email_verified_at' => now(),
                 'password' => $plainPassword,
@@ -157,11 +201,21 @@ class StudentManagementController extends Controller
                 'user_id' => $user->id,
                 'student_code' => $generated['code'],
                 'education_level_id' => $level->id,
+                'gender' => $validated['gender'] ?? null,
+                'religion' => $validated['religion'] ?? null,
+                'birth_place' => $validated['birth_place'] ?? null,
                 'guardian_name' => $validated['guardian_name'],
                 'guardian_phone' => $validated['guardian_phone'],
                 'school_name' => $validated['school_name'] ?? null,
-                'address' => $validated['address'] ?? null,
+                'street_address' => $validated['street_address'] ?? ($validated['address'] ?? null),
+                'village' => $validated['village'] ?? null,
+                'district' => $validated['district'] ?? null,
+                'postal_code' => $validated['postal_code'] ?? null,
+                'student_phone' => $validated['student_phone'] ?? null,
+                'student_email' => $validated['student_email'] ?? null,
+                'address' => $composedAddress !== '' ? $composedAddress : ($validated['address'] ?? null),
                 'enrolled_at' => $enrolledAt->toDateString(),
+                'entry_period' => $entryPeriod,
             ]);
 
             ClassEnrollment::query()->create([
@@ -194,11 +248,30 @@ class StudentManagementController extends Controller
 
     public function update(Request $request, Student $student): RedirectResponse
     {
+        if (is_string($request->input('student_email'))) {
+            $trimmedEmail = trim($request->input('student_email'));
+            $request->merge(['student_email' => $trimmedEmail === '' ? null : Str::lower($trimmedEmail)]);
+        }
+
+        if (is_string($request->input('student_phone'))) {
+            $trimmedPhone = trim($request->input('student_phone'));
+            $request->merge(['student_phone' => $trimmedPhone === '' ? null : $trimmedPhone]);
+        }
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
+            'gender' => ['nullable', 'string', Rule::in(['Laki-laki', 'Perempuan'])],
+            'religion' => ['nullable', 'string', Rule::in(['Islam', 'Kristen Protestan', 'Katolik', 'Hindu', 'Buddha', 'Konghucu'])],
+            'birth_place' => ['nullable', 'string', 'max:100'],
             'birth_date' => ['required', 'date'],
             'education_level_id' => ['required', 'exists:education_levels,id'],
             'study_class_id' => ['nullable', 'exists:study_classes,id'],
+            'street_address' => ['nullable', 'string', 'max:255'],
+            'village' => ['nullable', 'string', 'max:100'],
+            'district' => ['nullable', 'string', 'max:100'],
+            'postal_code' => ['nullable', 'string', 'max:15'],
+            'student_phone' => ['nullable', 'string', 'max:30'],
+            'student_email' => ['nullable', 'string', 'email', 'max:255'],
             'guardian_name' => ['required', 'string', 'max:120'],
             'guardian_phone' => ['required', 'string', 'max:30'],
             'school_name' => ['nullable', 'string', 'max:150'],
@@ -210,16 +283,32 @@ class StudentManagementController extends Controller
             $student->user?->update([
                 'name' => $validated['name'],
                 'birth_date' => $validated['birth_date'],
-                'phone' => $validated['guardian_phone'],
+                'phone' => ! empty($validated['student_phone']) ? $validated['student_phone'] : $validated['guardian_phone'],
                 'is_active' => $validated['is_active'],
             ]);
 
+            $composedAddress = implode(', ', array_values(array_filter([
+                $validated['street_address'] ?? null,
+                ! empty($validated['village']) ? 'Kel. '.$validated['village'] : null,
+                ! empty($validated['district']) ? 'Kec. '.$validated['district'] : null,
+                $validated['postal_code'] ?? null,
+            ])));
+
             $student->update([
                 'education_level_id' => $validated['education_level_id'],
+                'gender' => $validated['gender'] ?? $student->gender,
+                'religion' => $validated['religion'] ?? $student->religion,
+                'birth_place' => array_key_exists('birth_place', $validated) ? $validated['birth_place'] : $student->birth_place,
+                'street_address' => array_key_exists('street_address', $validated) ? $validated['street_address'] : $student->street_address,
+                'village' => array_key_exists('village', $validated) ? $validated['village'] : $student->village,
+                'district' => array_key_exists('district', $validated) ? $validated['district'] : $student->district,
+                'postal_code' => array_key_exists('postal_code', $validated) ? $validated['postal_code'] : $student->postal_code,
+                'student_phone' => array_key_exists('student_phone', $validated) ? $validated['student_phone'] : $student->student_phone,
+                'student_email' => array_key_exists('student_email', $validated) ? $validated['student_email'] : $student->student_email,
                 'guardian_name' => $validated['guardian_name'],
                 'guardian_phone' => $validated['guardian_phone'],
-                'school_name' => $validated['school_name'] ?? null,
-                'address' => $validated['address'] ?? null,
+                'school_name' => $validated['school_name'] ?? $student->school_name,
+                'address' => $composedAddress !== '' ? $composedAddress : ($validated['address'] ?? $student->address),
             ]);
 
             $currentClassId = $student->activeEnrollment?->study_class_id;

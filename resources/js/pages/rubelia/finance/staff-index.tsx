@@ -1,6 +1,7 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import {
     Banknote,
+    CalendarPlus,
     Check,
     Download,
     ExternalLink,
@@ -12,6 +13,13 @@ import {
 import { useState } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatRupiah } from '@/lib/rubelia';
@@ -86,9 +94,11 @@ export default function StaffFinanceIndex({
     transactions,
     summary,
 }: Props) {
-    const [rejectReasons, setRejectReasons] = useState<Record<number, string>>(
-        {},
-    );
+    const [showBillModal, setShowBillModal] = useState(false);
+    const [showCashModal, setShowCashModal] = useState(false);
+    const [rejectingPayment, setRejectingPayment] =
+        useState<PendingPayment | null>(null);
+    const [rejectReason, setRejectReason] = useState('');
 
     const billForm = useForm({
         billing_period: month,
@@ -107,9 +117,9 @@ export default function StaffFinanceIndex({
             <Head title="Verifikasi SPP & Keuangan Rubelia" />
 
             <div className="space-y-6">
-                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
                     <div>
-                        <h1 className="font-display text-2xl font-bold text-[#0F172A]">
+                        <h1 className="font-display text-[clamp(1.5rem,2.5vw,2rem)] leading-tight font-bold tracking-tight text-[#0F172A]">
                             Verifikasi SPP & Buku Kas Keuangan Rubelia
                         </h1>
                         <p className="text-sm text-[#475569]">
@@ -120,6 +130,23 @@ export default function StaffFinanceIndex({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                            type="button"
+                            onClick={() => setShowCashModal(true)}
+                            className="h-11 rounded-xl bg-[#E2A829] px-4 font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                        >
+                            <Plus className="mr-1.5 size-4" />
+                            Catat Kas Masuk / Keluar
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setShowBillModal(true)}
+                            className="h-11 rounded-xl"
+                        >
+                            <CalendarPlus className="mr-1.5 size-4" />
+                            Terbitkan Tagihan SPP
+                        </Button>
                         <Input
                             type="month"
                             value={month}
@@ -130,15 +157,23 @@ export default function StaffFinanceIndex({
                                     { preserveState: true },
                                 )
                             }
-                            className="h-10 w-40 bg-white font-mono"
+                            className="h-11 w-40 rounded-xl bg-white font-mono"
                         />
-                        <Button asChild variant="outline" className="h-10">
+                        <Button
+                            asChild
+                            variant="outline"
+                            className="h-11 rounded-xl"
+                        >
                             <a href={`/exports/finance/pdf?month=${month}`}>
                                 <Download className="mr-1.5 size-4" />
                                 Kas PDF
                             </a>
                         </Button>
-                        <Button asChild variant="outline" className="h-10">
+                        <Button
+                            asChild
+                            variant="outline"
+                            className="h-11 rounded-xl"
+                        >
                             <a href={`/exports/finance/excel?month=${month}`}>
                                 <FileSpreadsheet className="mr-1.5 size-4" />
                                 Kas Excel
@@ -146,6 +181,313 @@ export default function StaffFinanceIndex({
                         </Button>
                     </div>
                 </div>
+
+                {/* MODAL TERBITKAN TAGIHAN SPP BULANAN */}
+                <Dialog open={showBillModal} onOpenChange={setShowBillModal}>
+                    <DialogContent className="w-[calc(100%-1.5rem)] max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-0 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.32)] sm:rounded-3xl">
+                        <DialogHeader className="border-b border-[#E2E8F0] px-5 py-4 pr-12 text-left sm:px-6 sm:py-5">
+                            <DialogTitle className="font-display text-lg font-bold text-[#0F172A]">
+                                Terbitkan Tagihan SPP Bulanan
+                            </DialogTitle>
+                            <DialogDescription className="text-xs text-[#64748B]">
+                                Menerbitkan tagihan SPP bagi seluruh murid aktif
+                                yang belum memiliki tagihan pada periode
+                                terpilih.
+                            </DialogDescription>
+                        </DialogHeader>
+
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                billForm.post('/finance/generate-bills', {
+                                    preserveScroll: true,
+                                    onSuccess: () => setShowBillModal(false),
+                                });
+                            }}
+                        >
+                            <div className="space-y-4 px-5 py-5 sm:px-6">
+                                <div className="grid gap-1.5">
+                                    <Label htmlFor="bill_period">
+                                        Pilih Periode Bulan SPP
+                                    </Label>
+                                    <Input
+                                        id="bill_period"
+                                        type="month"
+                                        value={billForm.data.billing_period}
+                                        onChange={(e) =>
+                                            billForm.setData(
+                                                'billing_period',
+                                                e.target.value,
+                                            )
+                                        }
+                                        required
+                                        className="h-11 rounded-xl font-mono"
+                                    />
+                                    <InputError
+                                        message={billForm.errors.billing_period}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="flex flex-col-reverse gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5 sm:flex-row sm:justify-end sm:px-6">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setShowBillModal(false)}
+                                    className="h-11 rounded-xl bg-white px-5 font-semibold text-[#0F172A]"
+                                >
+                                    Batal
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    disabled={billForm.processing}
+                                    className="h-11 rounded-xl bg-[#E2A829] px-6 font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                                >
+                                    {billForm.processing
+                                        ? 'Menerbitkan...'
+                                        : 'Terbitkan Tagihan'}
+                                </Button>
+                            </div>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+
+                {/* MODAL CATAT PEMASUKAN / PENGELUARAN KAS */}
+                <Dialog open={showCashModal} onOpenChange={setShowCashModal}>
+                    <DialogContent className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-lg flex-col gap-0 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-0 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.32)] sm:rounded-3xl">
+                        <DialogHeader className="border-b border-[#E2E8F0] px-5 py-4 pr-12 text-left sm:px-6 sm:py-5">
+                            <DialogTitle className="font-display text-lg font-bold text-[#0F172A]">
+                                Catat Kas Masuk / Keluar Operasional
+                            </DialogTitle>
+                            <DialogDescription className="text-xs text-[#64748B]">
+                                Catat pengeluaran operasional, pembayaran gaji
+                                mentor, atau pemasukan lain ke dalam Buku Kas.
+                            </DialogDescription>
+                        </DialogHeader>
+
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                cashForm.post('/finance/transactions', {
+                                    preserveScroll: true,
+                                    onSuccess: () => {
+                                        cashForm.reset('amount', 'description');
+                                        setShowCashModal(false);
+                                    },
+                                });
+                            }}
+                            className="flex min-h-0 flex-1 flex-col"
+                        >
+                            <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+                                <div className="grid gap-3.5 sm:grid-cols-2">
+                                    <div className="grid gap-1.5">
+                                        <Label>Jenis Arus Kas</Label>
+                                        <select
+                                            value={cashForm.data.type}
+                                            onChange={(e) =>
+                                                cashForm.setData(
+                                                    'type',
+                                                    e.target.value as
+                                                        | 'income'
+                                                        | 'expense',
+                                                )
+                                            }
+                                            className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
+                                        >
+                                            <option value="expense">
+                                                Pengeluaran (Kas Keluar)
+                                            </option>
+                                            <option value="income">
+                                                Pemasukan Lainnya (Kas Masuk)
+                                            </option>
+                                        </select>
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label>Kategori</Label>
+                                        <select
+                                            value={cashForm.data.category}
+                                            onChange={(e) =>
+                                                cashForm.setData(
+                                                    'category',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
+                                        >
+                                            <option value="operasional">
+                                                Operasional (Listrik, ATK, Air)
+                                            </option>
+                                            <option value="gaji_mentor">
+                                                Honor / Gaji Mentor
+                                            </option>
+                                            <option value="spp">SPP</option>
+                                            <option value="lainnya">
+                                                Lainnya
+                                            </option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div className="grid gap-3.5 sm:grid-cols-2">
+                                    <div className="grid gap-1.5">
+                                        <Label>Nominal (Rp)</Label>
+                                        <Input
+                                            type="number"
+                                            min={1}
+                                            value={cashForm.data.amount || ''}
+                                            onChange={(e) =>
+                                                cashForm.setData(
+                                                    'amount',
+                                                    Number(e.target.value),
+                                                )
+                                            }
+                                            required
+                                            placeholder="Contoh: 150000"
+                                            className="h-11 rounded-xl font-mono"
+                                        />
+                                        <InputError
+                                            message={cashForm.errors.amount}
+                                        />
+                                    </div>
+                                    <div className="grid gap-1.5">
+                                        <Label>Tanggal Transaksi</Label>
+                                        <Input
+                                            type="date"
+                                            value={
+                                                cashForm.data.transaction_date
+                                            }
+                                            onChange={(e) =>
+                                                cashForm.setData(
+                                                    'transaction_date',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            required
+                                            className="h-11 rounded-xl font-mono"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="grid gap-1.5">
+                                    <Label>Keterangan</Label>
+                                    <Input
+                                        value={cashForm.data.description}
+                                        onChange={(e) =>
+                                            cashForm.setData(
+                                                'description',
+                                                e.target.value,
+                                            )
+                                        }
+                                        required
+                                        placeholder="Contoh: Pembelian spidol papan tulis & kertas HVS..."
+                                        className="h-11 rounded-xl"
+                                    />
+                                    <InputError
+                                        message={cashForm.errors.description}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="flex flex-col-reverse gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5 sm:flex-row sm:justify-end sm:px-6">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setShowCashModal(false)}
+                                    className="h-11 rounded-xl bg-white px-5 font-semibold text-[#0F172A]"
+                                >
+                                    Batal
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    disabled={cashForm.processing}
+                                    className="h-11 rounded-xl bg-[#E2A829] px-6 font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                                >
+                                    <Plus className="mr-1.5 size-4" />
+                                    Simpan Catatan Kas
+                                </Button>
+                            </div>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+
+                {/* MODAL PENOLAKAN BUKTI TRANSFER */}
+                <Dialog
+                    open={rejectingPayment !== null}
+                    onOpenChange={(open) => {
+                        if (!open) {
+                            setRejectingPayment(null);
+                            setRejectReason('');
+                        }
+                    }}
+                >
+                    <DialogContent className="w-[calc(100%-1.5rem)] max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-0 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.32)] sm:rounded-3xl">
+                        <DialogHeader className="border-b border-[#E2E8F0] px-5 py-4 pr-12 text-left sm:px-6 sm:py-5">
+                            <DialogTitle className="font-display text-lg font-bold text-[#0F172A]">
+                                Tolak Bukti Transfer SPP
+                            </DialogTitle>
+                            <DialogDescription className="text-xs text-[#64748B]">
+                                {rejectingPayment?.student?.user?.name} —{' '}
+                                {formatRupiah(
+                                    rejectingPayment?.total_amount ?? 0,
+                                )}
+                            </DialogDescription>
+                        </DialogHeader>
+
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                if (!rejectingPayment) return;
+                                router.post(
+                                    `/finance/payments/${rejectingPayment.id}/verify`,
+                                    {
+                                        decision: 'rejected',
+                                        rejection_note:
+                                            rejectReason ||
+                                            'Nominal atau bukti transfer belum sesuai.',
+                                    },
+                                    {
+                                        preserveScroll: true,
+                                        onSuccess: () => {
+                                            setRejectingPayment(null);
+                                            setRejectReason('');
+                                        },
+                                    },
+                                );
+                            }}
+                        >
+                            <div className="space-y-3 px-5 py-5 sm:px-6">
+                                <Label>Alasan Penolakan untuk Wali Murid</Label>
+                                <textarea
+                                    rows={3}
+                                    value={rejectReason}
+                                    onChange={(e) =>
+                                        setRejectReason(e.target.value)
+                                    }
+                                    required
+                                    placeholder="Contoh: Nominal belum sesuai tagihan atau foto struk buram..."
+                                    className="w-full rounded-xl border border-[#CBD5E1] p-3 text-sm"
+                                />
+                            </div>
+
+                            <div className="flex flex-col-reverse gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5 sm:flex-row sm:justify-end sm:px-6">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setRejectingPayment(null)}
+                                    className="h-11 rounded-xl bg-white px-5 font-semibold text-[#0F172A]"
+                                >
+                                    Batal
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    className="h-11 rounded-xl bg-[#BE123C] px-6 font-semibold text-white hover:bg-[#9F1239]"
+                                >
+                                    Tolak Bukti Transfer
+                                </Button>
+                            </div>
+                        </form>
+                    </DialogContent>
+                </Dialog>
 
                 <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
@@ -186,46 +528,16 @@ export default function StaffFinanceIndex({
                 </section>
 
                 <section className="rounded-2xl border-2 border-[#0F172A] bg-white p-5 sm:p-6">
-                    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                        <div>
-                            <h2 className="font-display text-lg font-bold text-[#0F172A]">
-                                Antrean Verifikasi Bukti Transfer SPP (
-                                {pendingPayments.length})
-                            </h2>
-                            <p className="text-xs text-[#64748B]">
-                                Cek kesesuaian nominal bukti transfer sebelum
-                                menekan ACC Lunas. Jika ditolak, tagihan kembali
-                                ke daftar belum dibayar.
-                            </p>
-                        </div>
-
-                        <form
-                            onSubmit={(e) => {
-                                e.preventDefault();
-                                billForm.post('/finance/generate-bills');
-                            }}
-                            className="flex items-center gap-2"
-                        >
-                            <Input
-                                type="month"
-                                value={billForm.data.billing_period}
-                                onChange={(e) =>
-                                    billForm.setData(
-                                        'billing_period',
-                                        e.target.value,
-                                    )
-                                }
-                                className="h-10 w-36 font-mono"
-                            />
-                            <Button
-                                type="submit"
-                                variant="outline"
-                                disabled={billForm.processing}
-                                className="h-10 text-xs font-semibold"
-                            >
-                                Terbitkan Tagihan SPP
-                            </Button>
-                        </form>
+                    <div>
+                        <h2 className="font-display text-lg font-bold text-[#0F172A]">
+                            Antrean Verifikasi Bukti Transfer SPP (
+                            {pendingPayments.length})
+                        </h2>
+                        <p className="text-xs text-[#64748B]">
+                            Cek kesesuaian nominal bukti transfer sebelum
+                            menekan ACC Lunas. Jika ditolak, tagihan kembali ke
+                            daftar belum dibayar.
+                        </p>
                     </div>
 
                     <div className="mt-4 space-y-3">
@@ -238,93 +550,68 @@ export default function StaffFinanceIndex({
                             pendingPayments.map((p) => (
                                 <div
                                     key={p.id}
-                                    className="space-y-3 rounded-xl border border-[#E2E8F0] p-4"
+                                    className="flex flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] p-4 sm:flex-row sm:items-center"
                                 >
-                                    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                                        <div>
-                                            <p className="font-semibold text-[#0F172A]">
-                                                {p.student?.user?.name}{' '}
-                                                <span className="font-mono text-xs text-[#64748B]">
-                                                    ({p.student?.student_code} -{' '}
-                                                    {
-                                                        p.student
-                                                            ?.education_level
-                                                            ?.name
-                                                    }
-                                                    )
-                                                </span>
-                                            </p>
-                                            <p className="font-mono text-sm font-bold text-[#0F172A]">
-                                                Total Transfer:{' '}
-                                                {formatRupiah(p.total_amount)} |
-                                                Bulan:{' '}
-                                                {p.invoices
-                                                    .map(
-                                                        (i) => i.billing_period,
-                                                    )
-                                                    .join(', ')}
-                                            </p>
-                                        </div>
+                                    <div>
+                                        <p className="font-semibold text-[#0F172A]">
+                                            {p.student?.user?.name}{' '}
+                                            <span className="font-mono text-xs text-[#64748B]">
+                                                ({p.student?.student_code} -{' '}
+                                                {
+                                                    p.student?.education_level
+                                                        ?.name
+                                                }
+                                                )
+                                            </span>
+                                        </p>
+                                        <p className="font-mono text-sm font-bold text-[#0F172A]">
+                                            Total Transfer:{' '}
+                                            {formatRupiah(p.total_amount)} |
+                                            Bulan:{' '}
+                                            {p.invoices
+                                                .map((i) => i.billing_period)
+                                                .join(', ')}
+                                        </p>
+                                    </div>
 
+                                    <div className="flex flex-wrap items-center gap-2">
                                         {p.proof_path && (
                                             <a
                                                 href={`/storage/${p.proof_path}`}
                                                 target="_blank"
                                                 rel="noreferrer"
-                                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#E2E8F0]"
+                                                className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 text-xs font-semibold text-[#0F172A] hover:bg-[#E2E8F0]"
                                             >
                                                 <ExternalLink className="size-3.5" />
-                                                Lihat Bukti Transfer
+                                                Lihat Bukti
                                             </a>
                                         )}
-                                    </div>
 
-                                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                                         <Button
                                             type="button"
                                             size="sm"
                                             onClick={() =>
                                                 router.post(
                                                     `/finance/payments/${p.id}/verify`,
-                                                    {
-                                                        decision: 'approved',
-                                                    },
+                                                    { decision: 'approved' },
+                                                    { preserveScroll: true },
                                                 )
                                             }
-                                            className="h-10 bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                                            className="h-11 rounded-xl bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
                                         >
                                             <Check className="mr-1.5 size-4" />
-                                            ACC Sesuai & Lunasi
+                                            ACC Lunas
                                         </Button>
-                                        <Input
-                                            placeholder="Alasan penolakan (jika nominal tidak sesuai / buram)..."
-                                            value={rejectReasons[p.id] ?? ''}
-                                            onChange={(e) =>
-                                                setRejectReasons((prev) => ({
-                                                    ...prev,
-                                                    [p.id]: e.target.value,
-                                                }))
-                                            }
-                                            className="h-10 flex-1 text-xs"
-                                        />
+
                                         <Button
                                             type="button"
                                             size="sm"
                                             variant="outline"
-                                            onClick={() =>
-                                                router.post(
-                                                    `/finance/payments/${p.id}/verify`,
-                                                    {
-                                                        decision: 'rejected',
-                                                        rejection_note:
-                                                            rejectReasons[
-                                                                p.id
-                                                            ] ||
-                                                            'Nominal atau bukti transfer belum sesuai.',
-                                                    },
-                                                )
-                                            }
-                                            className="h-10 border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]"
+                                            onClick={() => {
+                                                setRejectingPayment(p);
+                                                setRejectReason('');
+                                            }}
+                                            className="h-11 rounded-xl border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]"
                                         >
                                             <X className="mr-1 size-4" />
                                             Tolak
@@ -384,7 +671,7 @@ export default function StaffFinanceIndex({
                                                     );
                                                 }
                                             }}
-                                            className="h-9 text-xs font-semibold"
+                                            className="h-11 rounded-xl text-xs font-semibold"
                                         >
                                             <Banknote className="mr-1.5 size-3.5 text-[#047857]" />
                                             Lunasi Tunai
@@ -430,149 +717,55 @@ export default function StaffFinanceIndex({
                     </section>
 
                     <section className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
-                        <h2 className="font-display text-lg font-bold text-[#0F172A]">
-                            Catat Pemasukan / Pengeluaran Kas Operasional
-                        </h2>
-                        <form
-                            onSubmit={(e) => {
-                                e.preventDefault();
-                                cashForm.post('/finance/transactions', {
-                                    onSuccess: () =>
-                                        cashForm.reset('amount', 'description'),
-                                });
-                            }}
-                            className="grid gap-3 sm:grid-cols-2"
-                        >
-                            <div>
-                                <Label>Jenis Arus Kas</Label>
-                                <select
-                                    value={cashForm.data.type}
-                                    onChange={(e) =>
-                                        cashForm.setData(
-                                            'type',
-                                            e.target.value as
-                                                | 'income'
-                                                | 'expense',
-                                        )
-                                    }
-                                    className="mt-1 h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm"
-                                >
-                                    <option value="expense">
-                                        Pengeluaran (Kas Keluar)
-                                    </option>
-                                    <option value="income">
-                                        Pemasukan Lainnya (Kas Masuk)
-                                    </option>
-                                </select>
-                            </div>
-                            <div>
-                                <Label>Kategori</Label>
-                                <select
-                                    value={cashForm.data.category}
-                                    onChange={(e) =>
-                                        cashForm.setData(
-                                            'category',
-                                            e.target.value,
-                                        )
-                                    }
-                                    className="mt-1 h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm"
-                                >
-                                    <option value="operasional">
-                                        Operasional (Listrik, ATK, Air)
-                                    </option>
-                                    <option value="gaji_mentor">
-                                        Honor / Gaji Mentor
-                                    </option>
-                                    <option value="spp">SPP</option>
-                                    <option value="lainnya">Lainnya</option>
-                                </select>
-                            </div>
-                            <div>
-                                <Label>Nominal (Rp)</Label>
-                                <Input
-                                    type="number"
-                                    min={1}
-                                    value={cashForm.data.amount || ''}
-                                    onChange={(e) =>
-                                        cashForm.setData(
-                                            'amount',
-                                            Number(e.target.value),
-                                        )
-                                    }
-                                    required
-                                    className="mt-1 h-10 font-mono"
-                                />
-                                <InputError message={cashForm.errors.amount} />
-                            </div>
-                            <div>
-                                <Label>Tanggal Transaksi</Label>
-                                <Input
-                                    type="date"
-                                    value={cashForm.data.transaction_date}
-                                    onChange={(e) =>
-                                        cashForm.setData(
-                                            'transaction_date',
-                                            e.target.value,
-                                        )
-                                    }
-                                    required
-                                    className="mt-1 h-10 font-mono"
-                                />
-                            </div>
-                            <div className="sm:col-span-2">
-                                <Label>Keterangan</Label>
-                                <Input
-                                    value={cashForm.data.description}
-                                    onChange={(e) =>
-                                        cashForm.setData(
-                                            'description',
-                                            e.target.value,
-                                        )
-                                    }
-                                    required
-                                    placeholder="Contoh: Pembelian spidol papan tulis & kertas HVS..."
-                                    className="mt-1 h-10"
-                                />
-                            </div>
-                            <div className="sm:col-span-2">
-                                <Button
-                                    type="submit"
-                                    disabled={cashForm.processing}
-                                    className="h-10 w-full bg-[#E2A829] font-semibold text-[#0F172A]"
-                                >
-                                    <Plus className="mr-1.5 size-4" />
-                                    Simpan Catatan Kas
-                                </Button>
-                            </div>
-                        </form>
+                        <div className="flex items-center justify-between gap-2">
+                            <h2 className="font-display text-lg font-bold text-[#0F172A]">
+                                Riwayat Arus Buku Kas ({month})
+                            </h2>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setShowCashModal(true)}
+                                className="h-11 rounded-xl text-xs font-semibold"
+                            >
+                                <Plus className="mr-1 size-3.5" />
+                                Tambah Kas
+                            </Button>
+                        </div>
 
-                        <div className="max-h-72 divide-y divide-[#F1F5F9] overflow-y-auto border-t border-[#F1F5F9] pt-3">
-                            {transactions.map((t) => (
-                                <div
-                                    key={t.id}
-                                    className="flex items-center justify-between py-2.5 text-xs"
-                                >
-                                    <div>
-                                        <p className="font-semibold text-[#0F172A]">
-                                            {t.description}
-                                        </p>
-                                        <p className="font-mono text-[#64748B]">
-                                            {t.transaction_date} |{' '}
-                                            {t.category.toUpperCase()}
-                                        </p>
-                                    </div>
-                                    <span
-                                        className={`font-mono font-bold ${
-                                            t.type === 'income'
-                                                ? 'text-[#047857]'
-                                                : 'text-[#BE123C]'
-                                        }`}
+                        <div className="max-h-[420px] divide-y divide-[#F1F5F9] overflow-y-auto">
+                            {transactions.length === 0 ? (
+                                <p className="py-8 text-center text-sm text-[#64748B]">
+                                    Belum ada catatan arus kas pada bulan ini.
+                                </p>
+                            ) : (
+                                transactions.map((t) => (
+                                    <div
+                                        key={t.id}
+                                        className="flex items-center justify-between py-3 text-xs"
                                     >
-                                        {t.type === 'income' ? '+' : '-'}{' '}
-                                        {formatRupiah(t.amount)}
-                                    </span>
-                                </div>
-                            ))}
+                                        <div>
+                                            <p className="font-semibold text-[#0F172A]">
+                                                {t.description}
+                                            </p>
+                                            <p className="font-mono text-[#64748B]">
+                                                {t.transaction_date} |{' '}
+                                                {t.category.toUpperCase()}
+                                            </p>
+                                        </div>
+                                        <span
+                                            className={`font-mono font-bold ${
+                                                t.type === 'income'
+                                                    ? 'text-[#047857]'
+                                                    : 'text-[#BE123C]'
+                                            }`}
+                                        >
+                                            {t.type === 'income' ? '+' : '-'}{' '}
+                                            {formatRupiah(t.amount)}
+                                        </span>
+                                    </div>
+                                ))
+                            )}
                         </div>
                     </section>
                 </div>

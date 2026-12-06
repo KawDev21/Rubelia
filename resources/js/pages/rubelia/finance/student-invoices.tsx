@@ -1,8 +1,16 @@
 import { Head, useForm } from '@inertiajs/react';
 import { CheckCircle2, Copy, Download, Upload } from 'lucide-react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatRupiah } from '@/lib/rubelia';
@@ -51,6 +59,8 @@ export default function StudentInvoices({
     payments,
     bankInfo,
 }: Props) {
+    const [showPaymentModal, setShowPaymentModal] = useState(false);
+
     const form = useForm<{
         invoice_ids: number[];
         proof: File | null;
@@ -77,7 +87,11 @@ export default function StudentInvoices({
         e.preventDefault();
         form.post('/student/payments', {
             forceFormData: true,
-            onSuccess: () => form.reset(),
+            preserveScroll: true,
+            onSuccess: () => {
+                form.reset();
+                setShowPaymentModal(false);
+            },
         });
     };
 
@@ -86,292 +100,362 @@ export default function StudentInvoices({
             <Head title="Tagihan & Pembayaran SPP" />
 
             <div className="space-y-6">
-                <div>
-                    <h1 className="font-display text-2xl font-bold text-[#0F172A]">
-                        Tagihan SPP Bulanan & Riwayat Pembayaran
-                    </h1>
-                    <p className="text-sm text-[#475569]">
-                        Pilih satu atau beberapa bulan tagihan sekaligus,
-                        transfer sesuai total nominal, lalu unggah bukti
-                        transfer.
-                    </p>
-                </div>
-
-                <div className="grid items-start gap-6 lg:grid-cols-[1.35fr_1fr]">
-                    <div className="space-y-6">
-                        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
-                            <div className="mb-4 flex items-center justify-between">
-                                <h2 className="font-display text-lg font-bold text-[#0F172A]">
-                                    Tagihan Belum Dibayar (
-                                    {unpaidInvoices.length})
-                                </h2>
-                                {unpaidInvoices.length > 1 && (
-                                    <button
-                                        type="button"
-                                        onClick={() =>
-                                            form.setData(
-                                                'invoice_ids',
-                                                unpaidInvoices.map((i) => i.id),
-                                            )
-                                        }
-                                        className="text-xs font-semibold text-[#0F172A] underline"
-                                    >
-                                        Pilih Semua Tagihan
-                                    </button>
-                                )}
-                            </div>
-
-                            {unpaidInvoices.length === 0 ? (
-                                <div className="rounded-xl border border-emerald-200 bg-[#ECFDF5] p-6 text-center">
-                                    <CheckCircle2 className="mx-auto size-7 text-[#047857]" />
-                                    <p className="mt-2 font-semibold text-[#047857]">
-                                        Tidak ada tunggakan SPP saat ini.
-                                    </p>
-                                    <p className="mt-0.5 text-xs text-[#047857]">
-                                        Tagihan SPP terbit setiap tanggal 28
-                                        (atau hari Sabtu tanggal 27 bila tanggal
-                                        28 jatuh pada hari Minggu).
-                                    </p>
-                                </div>
-                            ) : (
-                                <div className="space-y-2.5">
-                                    {unpaidInvoices.map((inv) => {
-                                        const checked =
-                                            form.data.invoice_ids.includes(
-                                                inv.id,
-                                            );
-                                        return (
-                                            <label
-                                                key={inv.id}
-                                                className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-4 transition-colors ${
-                                                    checked
-                                                        ? 'border-[#E2A829] bg-[#FEF9C3]/60'
-                                                        : 'border-[#E2E8F0] bg-[#F8FAFC]'
-                                                }`}
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={checked}
-                                                        onChange={() =>
-                                                            toggleInvoice(
-                                                                inv.id,
-                                                            )
-                                                        }
-                                                        className="size-5 rounded accent-[#0F172A]"
-                                                    />
-                                                    <div>
-                                                        <p className="font-semibold text-[#0F172A]">
-                                                            {inv.description}
-                                                        </p>
-                                                        <p className="font-mono text-xs text-[#64748B]">
-                                                            {inv.invoice_number}{' '}
-                                                            | Jatuh tempo:{' '}
-                                                            {inv.due_date}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                                <span className="font-mono text-sm font-bold text-[#0F172A]">
-                                                    {formatRupiah(inv.amount)}
-                                                </span>
-                                            </label>
-                                        );
-                                    })}
-                                </div>
-                            )}
-
-                            {pendingInvoices.length > 0 && (
-                                <div className="mt-4 rounded-xl border border-amber-200 bg-[#FFFBEB] p-4">
-                                    <p className="text-xs font-bold text-[#B45309] uppercase">
-                                        Menunggu Verifikasi Admin (
-                                        {pendingInvoices.length} Tagihan)
-                                    </p>
-                                    <ul className="mt-1 space-y-1 text-xs text-[#713F12]">
-                                        {pendingInvoices.map((p) => (
-                                            <li key={p.id}>
-                                                {p.description} —{' '}
-                                                <span className="font-mono font-semibold">
-                                                    {formatRupiah(p.amount)}
-                                                </span>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </div>
-                            )}
-                        </section>
-
-                        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
-                            <h2 className="font-display text-lg font-bold text-[#0F172A]">
-                                Riwayat Pembayaran & Kuitansi Resmi
-                            </h2>
-                            <div className="mt-4 space-y-3">
-                                {payments.length === 0 ? (
-                                    <p className="text-sm text-[#64748B]">
-                                        Belum ada riwayat pembayaran.
-                                    </p>
-                                ) : (
-                                    payments.map((pay) => (
-                                        <div
-                                            key={pay.id}
-                                            className="flex flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] p-4 sm:flex-row sm:items-center"
-                                        >
-                                            <div>
-                                                <div className="flex flex-wrap items-center gap-2">
-                                                    <span className="font-mono text-xs font-bold text-[#0F172A]">
-                                                        {pay.payment_code}
-                                                    </span>
-                                                    <span
-                                                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                                                            pay.status ===
-                                                            'approved'
-                                                                ? 'bg-[#ECFDF5] text-[#047857]'
-                                                                : pay.status ===
-                                                                    'rejected'
-                                                                  ? 'bg-[#FFF1F2] text-[#BE123C]'
-                                                                  : 'bg-[#FFFBEB] text-[#B45309]'
-                                                        }`}
-                                                    >
-                                                        {pay.status ===
-                                                        'approved'
-                                                            ? 'Lunas Terverifikasi'
-                                                            : pay.status ===
-                                                                'rejected'
-                                                              ? 'Ditolak'
-                                                              : 'Menunggu Verifikasi'}
-                                                    </span>
-                                                </div>
-                                                <p className="mt-1 font-mono text-sm font-bold text-[#0F172A]">
-                                                    Total:{' '}
-                                                    {formatRupiah(
-                                                        pay.total_amount,
-                                                    )}{' '}
-                                                    <span className="font-sans text-xs font-normal text-[#64748B]">
-                                                        (
-                                                        {pay.invoices
-                                                            .map(
-                                                                (i) =>
-                                                                    i.billing_period,
-                                                            )
-                                                            .join(', ')}
-                                                        )
-                                                    </span>
-                                                </p>
-                                                {pay.rejection_note && (
-                                                    <p className="mt-1 text-xs font-semibold text-[#BE123C]">
-                                                        Alasan ditolak:{' '}
-                                                        {pay.rejection_note}
-                                                    </p>
-                                                )}
-                                            </div>
-
-                                            {pay.status === 'approved' && (
-                                                <Button
-                                                    asChild
-                                                    variant="outline"
-                                                    size="sm"
-                                                    className="h-10 shrink-0"
-                                                >
-                                                    <a
-                                                        href={`/payments/${pay.id}/receipt`}
-                                                    >
-                                                        <Download className="mr-1.5 size-4" />
-                                                        Unduh Kuitansi PDF
-                                                    </a>
-                                                </Button>
-                                            )}
-                                        </div>
-                                    ))
-                                )}
-                            </div>
-                        </section>
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                    <div>
+                        <h1 className="font-display text-[clamp(1.5rem,2.5vw,2rem)] leading-tight font-bold tracking-tight text-[#0F172A]">
+                            Tagihan SPP Bulanan & Riwayat Pembayaran
+                        </h1>
+                        <p className="text-sm text-[#475569]">
+                            Pilih satu atau beberapa bulan tagihan sekaligus,
+                            transfer sesuai total nominal, lalu unggah bukti
+                            transfer.
+                        </p>
                     </div>
 
-                    <div>
+                    {unpaidInvoices.length > 0 && (
+                        <Button
+                            type="button"
+                            onClick={() => setShowPaymentModal(true)}
+                            className="h-11 w-full rounded-xl bg-[#E2A829] px-5 font-semibold text-[#0F172A] hover:bg-[#CA8A04] sm:w-auto"
+                        >
+                            <Upload className="mr-1.5 size-4" />
+                            Bayar & Unggah Bukti Transfer
+                        </Button>
+                    )}
+                </div>
+
+                {/* MODAL KONFIRMASI & UNGGAH BUKTI TRANSFER */}
+                <Dialog
+                    open={showPaymentModal}
+                    onOpenChange={setShowPaymentModal}
+                >
+                    <DialogContent className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-lg flex-col gap-0 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-0 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.32)] sm:rounded-3xl">
+                        <DialogHeader className="border-b border-[#E2E8F0] bg-white px-5 py-4 pr-12 text-left sm:px-6 sm:py-5">
+                            <DialogTitle className="font-display text-lg font-bold text-[#0F172A]">
+                                Konfirmasi & Kirim Bukti Transfer SPP
+                            </DialogTitle>
+                            <DialogDescription className="text-xs text-[#64748B]">
+                                Transfer sesuai total bulan yang dipilih ke
+                                rekening resmi Rubelia di bawah ini.
+                            </DialogDescription>
+                        </DialogHeader>
+
                         <form
                             onSubmit={submitPayment}
-                            className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6 lg:sticky lg:top-24"
+                            className="flex min-h-0 flex-1 flex-col"
                         >
-                            <h2 className="font-display text-lg font-bold text-[#0F172A]">
-                                Konfirmasi & Kirim Bukti Transfer
-                            </h2>
-
-                            <div className="rounded-xl bg-[#0F172A] p-4 text-white">
-                                <p className="text-xs text-slate-300">
-                                    Rekening Tujuan Transfer Rubelia
-                                </p>
-                                <p className="mt-1 font-display text-base font-bold text-[#E2A829]">
-                                    Bank {bankInfo.bank_name}
-                                </p>
-                                <div className="mt-1 flex items-center justify-between gap-2">
-                                    <span className="font-mono text-lg font-bold tracking-wide">
-                                        {bankInfo.bank_account_number}
-                                    </span>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            void navigator.clipboard.writeText(
-                                                bankInfo.bank_account_number,
-                                            );
-                                            toast.success(
-                                                'Nomor rekening Rubelia disalin.',
-                                            );
-                                        }}
-                                        className="inline-flex items-center gap-1 rounded bg-[#1E293B] px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-700"
-                                    >
-                                        <Copy className="size-3.5" /> Salin
-                                    </button>
+                            <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+                                <div className="rounded-xl bg-[#0F172A] p-4 text-white">
+                                    <p className="text-xs text-slate-300">
+                                        Rekening Tujuan Transfer Rubelia
+                                    </p>
+                                    <p className="mt-1 font-display text-base font-bold text-[#E2A829]">
+                                        Bank {bankInfo.bank_name}
+                                    </p>
+                                    <div className="mt-1 flex items-center justify-between gap-2">
+                                        <span className="font-mono text-lg font-bold tracking-wide">
+                                            {bankInfo.bank_account_number}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                void navigator.clipboard.writeText(
+                                                    bankInfo.bank_account_number,
+                                                );
+                                                toast.success(
+                                                    'Nomor rekening Rubelia disalin.',
+                                                );
+                                            }}
+                                            className="inline-flex items-center gap-1 rounded bg-[#1E293B] px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-700"
+                                        >
+                                            <Copy className="size-3.5" /> Salin
+                                        </button>
+                                    </div>
+                                    <p className="mt-1 text-xs text-slate-300">
+                                        a.n. {bankInfo.bank_account_holder}
+                                    </p>
                                 </div>
-                                <p className="mt-1 text-xs text-slate-300">
-                                    a.n. {bankInfo.bank_account_holder}
-                                </p>
+
+                                <div className="space-y-2">
+                                    <Label>Pilih Bulan Tagihan</Label>
+                                    <div className="max-h-44 space-y-2 overflow-y-auto pr-1">
+                                        {unpaidInvoices.map((inv) => {
+                                            const checked =
+                                                form.data.invoice_ids.includes(
+                                                    inv.id,
+                                                );
+                                            return (
+                                                <label
+                                                    key={inv.id}
+                                                    className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 text-xs transition-colors ${
+                                                        checked
+                                                            ? 'border-[#E2A829] bg-[#FEF9C3]/60'
+                                                            : 'border-[#E2E8F0] bg-[#F8FAFC]'
+                                                    }`}
+                                                >
+                                                    <div className="flex items-center gap-2.5">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={checked}
+                                                            onChange={() =>
+                                                                toggleInvoice(
+                                                                    inv.id,
+                                                                )
+                                                            }
+                                                            className="size-4 rounded accent-[#0F172A]"
+                                                        />
+                                                        <span className="font-semibold text-[#0F172A]">
+                                                            {inv.description}
+                                                        </span>
+                                                    </div>
+                                                    <span className="font-mono font-bold text-[#0F172A]">
+                                                        {formatRupiah(
+                                                            inv.amount,
+                                                        )}
+                                                    </span>
+                                                </label>
+                                            );
+                                        })}
+                                    </div>
+                                    <InputError
+                                        message={form.errors.invoice_ids}
+                                    />
+                                </div>
+
+                                <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                                    <p className="text-xs text-[#64748B]">
+                                        Total Nominal yang Harus Ditransfer (
+                                        {form.data.invoice_ids.length} bulan
+                                        dipilih)
+                                    </p>
+                                    <p className="mt-1 font-mono text-2xl font-bold text-[#0F172A]">
+                                        {formatRupiah(selectedTotal)}
+                                    </p>
+                                </div>
+
+                                <div className="grid gap-1.5">
+                                    <Label>
+                                        Unggah Foto / PDF Bukti Transfer
+                                    </Label>
+                                    <Input
+                                        type="file"
+                                        accept=".jpg,.jpeg,.png,.webp,.pdf"
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'proof',
+                                                e.target.files?.[0] ?? null,
+                                            )
+                                        }
+                                        required
+                                        className="h-11 rounded-xl"
+                                    />
+                                    <InputError message={form.errors.proof} />
+                                </div>
                             </div>
 
-                            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-                                <p className="text-xs text-[#64748B]">
-                                    Total Nominal yang Harus Ditransfer (
-                                    {form.data.invoice_ids.length} bulan
-                                    dipilih)
-                                </p>
-                                <p className="mt-1 font-mono text-2xl font-bold text-[#0F172A]">
-                                    {formatRupiah(selectedTotal)}
-                                </p>
-                            </div>
-
-                            <div className="grid gap-1.5">
-                                <Label>Unggah Foto / PDF Bukti Transfer</Label>
-                                <Input
-                                    type="file"
-                                    accept=".jpg,.jpeg,.png,.webp,.pdf"
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'proof',
-                                            e.target.files?.[0] ?? null,
-                                        )
+                            <div className="flex flex-col-reverse gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5 sm:flex-row sm:justify-end sm:px-6">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => setShowPaymentModal(false)}
+                                    className="h-11 rounded-xl bg-white px-5 font-semibold text-[#0F172A]"
+                                >
+                                    Batal
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    disabled={
+                                        form.processing ||
+                                        form.data.invoice_ids.length === 0 ||
+                                        !form.data.proof
                                     }
-                                    required
-                                    className="h-11"
-                                />
-                                <InputError message={form.errors.proof} />
-                                <InputError message={form.errors.invoice_ids} />
+                                    className="h-11 rounded-xl bg-[#E2A829] px-6 font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                                >
+                                    <Upload className="mr-1.5 size-4" />
+                                    {form.processing
+                                        ? 'Mengirim...'
+                                        : 'Kirim Bukti Pembayaran'}
+                                </Button>
                             </div>
-
-                            <Button
-                                type="submit"
-                                disabled={
-                                    form.processing ||
-                                    form.data.invoice_ids.length === 0 ||
-                                    !form.data.proof
-                                }
-                                className="h-12 w-full bg-[#E2A829] font-bold text-[#0F172A] hover:bg-[#CA8A04]"
-                            >
-                                <Upload className="mr-1.5 size-4" />
-                                {form.processing
-                                    ? 'Mengirim Bukti...'
-                                    : 'Kirim Bukti Pembayaran'}
-                            </Button>
                         </form>
+                    </DialogContent>
+                </Dialog>
+
+                <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
+                    <div className="mb-4 flex items-center justify-between">
+                        <h2 className="font-display text-lg font-bold text-[#0F172A]">
+                            Tagihan Belum Dibayar ({unpaidInvoices.length})
+                        </h2>
+                        {unpaidInvoices.length > 1 && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    form.setData(
+                                        'invoice_ids',
+                                        unpaidInvoices.map((i) => i.id),
+                                    );
+                                    setShowPaymentModal(true);
+                                }}
+                                className="text-xs font-semibold text-[#0F172A] underline"
+                            >
+                                Bayar Semua Sekaligus
+                            </button>
+                        )}
                     </div>
-                </div>
+
+                    {unpaidInvoices.length === 0 ? (
+                        <div className="rounded-xl border border-emerald-200 bg-[#ECFDF5] p-6 text-center">
+                            <CheckCircle2 className="mx-auto size-7 text-[#047857]" />
+                            <p className="mt-2 font-semibold text-[#047857]">
+                                Tidak ada tunggakan SPP saat ini.
+                            </p>
+                            <p className="mt-0.5 text-xs text-[#047857]">
+                                Tagihan SPP terbit setiap tanggal 28 (atau hari
+                                Sabtu tanggal 27 bila tanggal 28 jatuh pada hari
+                                Minggu).
+                            </p>
+                        </div>
+                    ) : (
+                        <div className="space-y-2.5">
+                            {unpaidInvoices.map((inv) => {
+                                const checked = form.data.invoice_ids.includes(
+                                    inv.id,
+                                );
+                                return (
+                                    <label
+                                        key={inv.id}
+                                        className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-4 transition-colors ${
+                                            checked
+                                                ? 'border-[#E2A829] bg-[#FEF9C3]/60'
+                                                : 'border-[#E2E8F0] bg-[#F8FAFC]'
+                                        }`}
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <input
+                                                type="checkbox"
+                                                checked={checked}
+                                                onChange={() =>
+                                                    toggleInvoice(inv.id)
+                                                }
+                                                className="size-5 rounded accent-[#0F172A]"
+                                            />
+                                            <div>
+                                                <p className="font-semibold text-[#0F172A]">
+                                                    {inv.description}
+                                                </p>
+                                                <p className="font-mono text-xs text-[#64748B]">
+                                                    {inv.invoice_number} | Jatuh
+                                                    tempo: {inv.due_date}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <span className="font-mono text-sm font-bold text-[#0F172A]">
+                                            {formatRupiah(inv.amount)}
+                                        </span>
+                                    </label>
+                                );
+                            })}
+                        </div>
+                    )}
+
+                    {pendingInvoices.length > 0 && (
+                        <div className="mt-4 rounded-xl border border-amber-200 bg-[#FFFBEB] p-4">
+                            <p className="text-xs font-bold text-[#B45309] uppercase">
+                                Menunggu Verifikasi Admin (
+                                {pendingInvoices.length} Tagihan)
+                            </p>
+                            <ul className="mt-1 space-y-1 text-xs text-[#713F12]">
+                                {pendingInvoices.map((p) => (
+                                    <li key={p.id}>
+                                        {p.description} —{' '}
+                                        <span className="font-mono font-semibold">
+                                            {formatRupiah(p.amount)}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+                </section>
+
+                <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
+                    <h2 className="font-display text-lg font-bold text-[#0F172A]">
+                        Riwayat Pembayaran & Kuitansi Resmi
+                    </h2>
+                    <div className="mt-4 space-y-3">
+                        {payments.length === 0 ? (
+                            <p className="text-sm text-[#64748B]">
+                                Belum ada riwayat pembayaran.
+                            </p>
+                        ) : (
+                            payments.map((pay) => (
+                                <div
+                                    key={pay.id}
+                                    className="flex flex-col justify-between gap-3 rounded-xl border border-[#E2E8F0] p-4 sm:flex-row sm:items-center"
+                                >
+                                    <div>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <span className="font-mono text-xs font-bold text-[#0F172A]">
+                                                {pay.payment_code}
+                                            </span>
+                                            <span
+                                                className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                                                    pay.status === 'approved'
+                                                        ? 'bg-[#ECFDF5] text-[#047857]'
+                                                        : pay.status ===
+                                                            'rejected'
+                                                          ? 'bg-[#FFF1F2] text-[#BE123C]'
+                                                          : 'bg-[#FFFBEB] text-[#B45309]'
+                                                }`}
+                                            >
+                                                {pay.status === 'approved'
+                                                    ? 'Lunas Terverifikasi'
+                                                    : pay.status === 'rejected'
+                                                      ? 'Ditolak'
+                                                      : 'Menunggu Verifikasi'}
+                                            </span>
+                                        </div>
+                                        <p className="mt-1 font-mono text-sm font-bold text-[#0F172A]">
+                                            Total:{' '}
+                                            {formatRupiah(pay.total_amount)}{' '}
+                                            <span className="font-sans text-xs font-normal text-[#64748B]">
+                                                (
+                                                {pay.invoices
+                                                    .map(
+                                                        (i) => i.billing_period,
+                                                    )
+                                                    .join(', ')}
+                                                )
+                                            </span>
+                                        </p>
+                                        {pay.rejection_note && (
+                                            <p className="mt-1 text-xs font-semibold text-[#BE123C]">
+                                                Alasan ditolak:{' '}
+                                                {pay.rejection_note}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    {pay.status === 'approved' && (
+                                        <Button
+                                            asChild
+                                            variant="outline"
+                                            size="sm"
+                                            className="h-11 shrink-0 rounded-xl"
+                                        >
+                                            <a
+                                                href={`/payments/${pay.id}/receipt`}
+                                            >
+                                                <Download className="mr-1.5 size-4" />
+                                                Unduh Kuitansi PDF
+                                            </a>
+                                        </Button>
+                                    )}
+                                </div>
+                            ))
+                        )}
+                    </div>
+                </section>
             </div>
         </>
     );

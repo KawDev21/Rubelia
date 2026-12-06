@@ -3,13 +3,22 @@ import {
     CalendarClock,
     CalendarOff,
     Check,
+    ClipboardCheck,
     FileClock,
+    Plus,
     Send,
     X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatDateId, roleLabel } from '@/lib/rubelia';
@@ -35,6 +44,21 @@ type MentorRequestRow = {
         end_time?: string;
     };
     substitute?: { name: string; role: string } | null;
+};
+
+type StudentRequestStaffRow = {
+    id: number;
+    type: 'permanent' | 'temporary';
+    temporary_date?: string | null;
+    reason: string;
+    status: 'pending' | 'approved' | 'rejected';
+    student?: {
+        student_code: string;
+        user?: { name: string };
+        education_level?: { name: string };
+    };
+    from_class?: { name: string };
+    to_class?: { name: string };
 };
 
 type Props = {
@@ -98,20 +122,7 @@ type Props = {
         }[];
     };
     staffContext?: {
-        studentRequests: {
-            id: number;
-            type: 'permanent' | 'temporary';
-            temporary_date?: string | null;
-            reason: string;
-            status: 'pending' | 'approved' | 'rejected';
-            student?: {
-                student_code: string;
-                user?: { name: string };
-                education_level?: { name: string };
-            };
-            from_class?: { name: string };
-            to_class?: { name: string };
-        }[];
+        studentRequests: StudentRequestStaffRow[];
         mentorRequests: MentorRequestRow[];
         substituteCandidates: { id: number; name: string; role: string }[];
     };
@@ -148,7 +159,16 @@ export default function ScheduleRequestsIndex({
     mentorContext,
     staffContext,
 }: Props) {
-    const [subSelect, setSubSelect] = useState<Record<number, number | ''>>({});
+    const [isStudentModalOpen, setIsStudentModalOpen] = useState(false);
+    const [isMentorModalOpen, setIsMentorModalOpen] = useState(false);
+    const [reviewStudentTarget, setReviewStudentTarget] =
+        useState<StudentRequestStaffRow | null>(null);
+    const [reviewStudentNote, setReviewStudentNote] = useState('');
+    const [reviewMentorTarget, setReviewMentorTarget] =
+        useState<MentorRequestRow | null>(null);
+    const [reviewMentorSubId, setReviewMentorSubId] = useState<number | ''>('');
+    const [reviewProcessing, setReviewProcessing] = useState(false);
+
     const [staffFilter, setStaffFilter] = useState<'all' | MentorCategory>(
         'all',
     );
@@ -230,6 +250,13 @@ export default function ScheduleRequestsIndex({
               ? 'Ajukan perubahan tanggal atau jam sesi mengajar apabila jadwal semula berhalangan.'
               : 'Ajukan izin ketidakhadiran 1 sesi mengajar agar kelas tetap berjalan bersama pengajar pengganti.';
 
+    const mentorTriggerLabel =
+        activeCategory === 'cuti'
+            ? 'Buat Pengajuan Cuti'
+            : activeCategory === 'ganti_jadwal'
+              ? 'Ajukan Ganti Jadwal'
+              : 'Buat Pengajuan Izin';
+
     const filteredMentorHistory = (mentorContext?.leaveRequests ?? []).filter(
         (r) => (r.category ?? 'izin') === activeCategory,
     );
@@ -265,6 +292,56 @@ export default function ScheduleRequestsIndex({
         staffFilter === 'all' ? true : (r.category ?? 'izin') === staffFilter,
     );
 
+    const submitStudentReview = (decision: 'approved' | 'rejected') => {
+        if (!reviewStudentTarget) return;
+        setReviewProcessing(true);
+        router.post(
+            `/schedule-requests/student/${reviewStudentTarget.id}/review`,
+            {
+                decision,
+                review_note:
+                    reviewStudentNote.trim() ||
+                    (decision === 'rejected'
+                        ? 'Jadwal tidak memungkinkan'
+                        : null),
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setReviewStudentTarget(null);
+                    setReviewStudentNote('');
+                },
+                onFinish: () => setReviewProcessing(false),
+            },
+        );
+    };
+
+    const submitMentorReview = (decision: 'approved' | 'rejected') => {
+        if (!reviewMentorTarget) return;
+        setReviewProcessing(true);
+        router.post(
+            `/schedule-requests/mentor/${reviewMentorTarget.id}/review`,
+            {
+                decision,
+                substitute_user_id:
+                    decision === 'approved' ? reviewMentorSubId || null : null,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setReviewMentorTarget(null);
+                    setReviewMentorSubId('');
+                },
+                onFinish: () => setReviewProcessing(false),
+            },
+        );
+    };
+
+    const reviewMentorCat: MentorCategory =
+        reviewMentorTarget?.category ?? 'izin';
+    const reviewMentorNeedsSub =
+        reviewMentorCat === 'izin' || reviewMentorCat === 'cuti';
+
     return (
         <>
             <Head
@@ -276,195 +353,135 @@ export default function ScheduleRequestsIndex({
             />
 
             <div className="space-y-6">
-                <div>
-                    <h1 className="font-display text-[clamp(1.375rem,2.3vw,1.75rem)] font-bold tracking-tight text-[#0F172A]">
-                        {roleView === 'student'
-                            ? 'Pengajuan Pindah Kelas / Ganti Jadwal Belajar'
-                            : roleView === 'mentor'
-                              ? mentorTitle
-                              : 'Persetujuan Jadwal Murid & Izin / Cuti / Ganti Jadwal Mentor'}
-                    </h1>
-                    <p className="mt-1 text-sm text-[#475569]">
-                        {roleView === 'mentor'
-                            ? mentorSubtitle
-                            : 'Semua pengajuan perubahan jadwal, izin, maupun cuti memerlukan persetujuan Owner (Master) atau Admin Rubelia.'}
-                    </p>
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                    <div>
+                        <h1 className="font-display text-[clamp(1.5rem,2.5vw,2rem)] leading-tight font-bold tracking-tight text-[#0F172A]">
+                            {roleView === 'student'
+                                ? 'Pengajuan Pindah Kelas / Ganti Jadwal Belajar'
+                                : roleView === 'mentor'
+                                  ? mentorTitle
+                                  : 'Persetujuan Jadwal Murid & Izin / Cuti / Ganti Jadwal Mentor'}
+                        </h1>
+                        <p className="mt-1 text-sm text-[#475569]">
+                            {roleView === 'mentor'
+                                ? mentorSubtitle
+                                : 'Semua pengajuan perubahan jadwal, izin, maupun cuti memerlukan persetujuan Owner (Master) atau Admin Rubelia.'}
+                        </p>
+                    </div>
+
+                    {studentContext && (
+                        <Button
+                            type="button"
+                            onClick={() => setIsStudentModalOpen(true)}
+                            className="h-11 w-full shrink-0 gap-2 rounded-xl bg-[#E2A829] px-5 font-semibold text-[#0F172A] hover:bg-[#CA8A04] sm:w-auto"
+                        >
+                            <Plus className="size-4 stroke-[2.5]" />
+                            <span>Ajukan Pindah Jadwal</span>
+                        </Button>
+                    )}
+
+                    {mentorContext && (
+                        <Button
+                            type="button"
+                            onClick={() => setIsMentorModalOpen(true)}
+                            className="h-11 w-full shrink-0 gap-2 rounded-xl bg-[#E2A829] px-5 font-semibold text-[#0F172A] hover:bg-[#CA8A04] sm:w-auto"
+                        >
+                            <Plus className="size-4 stroke-[2.5]" />
+                            <span>{mentorTriggerLabel}</span>
+                        </Button>
+                    )}
                 </div>
 
                 {/* ==================== TAMPILAN MURID ==================== */}
                 {studentContext && (
-                    <div className="grid items-start gap-6 lg:grid-cols-[400px_1fr]">
-                        <form
-                            onSubmit={(e) => {
-                                e.preventDefault();
-                                studentForm.post('/schedule-requests/student', {
-                                    onSuccess: () =>
-                                        studentForm.reset(
-                                            'reason',
-                                            'temporary_date',
-                                        ),
-                                });
-                            }}
-                            className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6 lg:sticky lg:top-24"
-                        >
-                            <div className="flex items-center justify-between">
+                    <div className="space-y-6">
+                        <section className="grid gap-4 sm:grid-cols-2">
+                            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_14px_28px_-16px_rgba(15,23,42,0.06)]">
+                                <p className="text-xs font-semibold tracking-wide text-[#64748B] uppercase">
+                                    Kelas Aktif Saat Ini
+                                </p>
+                                <p className="mt-1.5 font-display text-lg font-bold text-[#0F172A]">
+                                    {studentContext.currentClass?.name ??
+                                        'Belum terdaftar di kelas'}
+                                </p>
+                                {studentContext.currentClass && (
+                                    <p className="mt-1 font-mono text-xs text-[#475569]">
+                                        {studentContext.currentClass.days.join(
+                                            ', ',
+                                        )}{' '}
+                                        • Sesi{' '}
+                                        {
+                                            studentContext.currentClass
+                                                .session_number
+                                        }{' '}
+                                        (
+                                        {studentContext.currentClass.start_time}
+                                        -{studentContext.currentClass.end_time})
+                                    </p>
+                                )}
+                            </div>
+
+                            <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_14px_28px_-16px_rgba(15,23,42,0.06)] sm:flex-row sm:items-center">
+                                <div>
+                                    <p className="text-xs font-semibold tracking-wide text-[#64748B] uppercase">
+                                        Sisa Kuota Pindah Tahun Ini
+                                    </p>
+                                    <p className="mt-1.5 font-mono text-2xl font-bold text-[#0F172A]">
+                                        {studentContext.remainingSwitches}{' '}
+                                        <span className="text-sm font-medium text-[#64748B]">
+                                            dari{' '}
+                                            {studentContext.maxSwitchesPerYear}{' '}
+                                            kuota tahunan
+                                        </span>
+                                    </p>
+                                </div>
+                                <span className="inline-flex w-fit rounded-xl bg-[#FEF9C3] px-3 py-1.5 font-mono text-xs font-bold text-[#0F172A]">
+                                    Terpakai: {studentContext.usedThisYear}x
+                                </span>
+                            </div>
+                        </section>
+
+                        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                                 <h2 className="font-display text-lg font-bold text-[#0F172A]">
-                                    Form Pengajuan
+                                    Riwayat Pengajuan Anda
                                 </h2>
-                                <span className="rounded-lg bg-[#FEF9C3] px-2.5 py-1 font-mono text-xs font-bold text-[#0F172A]">
-                                    Sisa Kuota Tahun Ini:{' '}
-                                    {studentContext.remainingSwitches}/
-                                    {studentContext.maxSwitchesPerYear}
+                                <span className="rounded-lg bg-[#F1F5F9] px-2.5 py-1 font-mono text-xs font-semibold text-[#475569]">
+                                    {studentContext.requests.length} pengajuan
                                 </span>
                             </div>
 
-                            <div className="rounded-xl bg-[#F8FAFC] p-3.5 text-xs text-[#475569]">
-                                Kelas Saat Ini:{' '}
-                                <strong className="text-[#0F172A]">
-                                    {studentContext.currentClass?.name ??
-                                        'Belum ada'}
-                                </strong>
-                            </div>
-
-                            <div className="grid gap-1.5">
-                                <Label>Jenis Perubahan Jadwal</Label>
-                                <select
-                                    value={studentForm.data.type}
-                                    onChange={(e) =>
-                                        studentForm.setData(
-                                            'type',
-                                            e.target.value as
-                                                | 'permanent'
-                                                | 'temporary',
-                                        )
-                                    }
-                                    className="h-11 rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
-                                >
-                                    <option value="permanent">
-                                        Pindah Kelas Permanen
-                                    </option>
-                                    <option value="temporary">
-                                        Ganti Jadwal Sementara (1 Pertemuan)
-                                    </option>
-                                </select>
-                            </div>
-
-                            {studentForm.data.type === 'temporary' && (
-                                <div className="grid gap-1.5">
-                                    <Label>Tanggal Pertemuan Pengganti</Label>
-                                    <Input
-                                        type="date"
-                                        value={studentForm.data.temporary_date}
-                                        onChange={(e) =>
-                                            studentForm.setData(
-                                                'temporary_date',
-                                                e.target.value,
-                                            )
-                                        }
-                                        required
-                                        className="h-11 font-mono"
-                                    />
-                                    <InputError
-                                        message={
-                                            studentForm.errors.temporary_date
-                                        }
-                                    />
-                                </div>
-                            )}
-
-                            <div className="grid gap-1.5">
-                                <Label>
-                                    Pilih Kelas / Jadwal Tujuan yang Masih Ada
-                                    Slot
-                                </Label>
-                                <select
-                                    value={studentForm.data.to_class_id}
-                                    onChange={(e) =>
-                                        studentForm.setData(
-                                            'to_class_id',
-                                            Number(e.target.value),
-                                        )
-                                    }
-                                    required
-                                    className="h-11 rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
-                                >
-                                    {studentContext.availableClasses.length ===
-                                        0 && (
-                                        <option value="">
-                                            -- Tidak ada kelas lain yang
-                                            memiliki sisa slot --
-                                        </option>
-                                    )}
-                                    {studentContext.availableClasses.map(
-                                        (c) => (
-                                            <option key={c.id} value={c.id}>
-                                                {c.name} | {c.days.join(', ')} (
-                                                {c.start_time}-{c.end_time}) -
-                                                Sisa {c.remaining_quota} slot
-                                            </option>
-                                        ),
-                                    )}
-                                </select>
-                                <InputError
-                                    message={studentForm.errors.to_class_id}
-                                />
-                            </div>
-
-                            <div className="grid gap-1.5">
-                                <Label>Alasan Pengajuan</Label>
-                                <textarea
-                                    rows={3}
-                                    value={studentForm.data.reason}
-                                    onChange={(e) =>
-                                        studentForm.setData(
-                                            'reason',
-                                            e.target.value,
-                                        )
-                                    }
-                                    required
-                                    placeholder="Contoh: Jadwal ekstrakurikuler sekolah berubah ke sore hari..."
-                                    className="rounded-xl border border-[#CBD5E1] p-3 text-sm"
-                                />
-                                <InputError
-                                    message={studentForm.errors.reason}
-                                />
-                            </div>
-
-                            <Button
-                                type="submit"
-                                disabled={
-                                    studentForm.processing ||
-                                    studentContext.remainingSwitches <= 0 ||
-                                    studentContext.availableClasses.length === 0
-                                }
-                                className="h-11 w-full bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
-                            >
-                                <Send className="mr-1.5 size-4" />
-                                Kirim Pengajuan
-                            </Button>
-                        </form>
-
-                        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
-                            <h2 className="font-display text-lg font-bold text-[#0F172A]">
-                                Riwayat Pengajuan Anda
-                            </h2>
                             <div className="mt-4 space-y-3">
                                 {studentContext.requests.length === 0 ? (
-                                    <p className="text-sm text-[#64748B]">
-                                        Belum pernah mengajukan pindah kelas
-                                        atau jadwal.
-                                    </p>
+                                    <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-6 text-center">
+                                        <p className="text-sm text-[#64748B]">
+                                            Belum pernah mengajukan pindah kelas
+                                            atau jadwal belajar.
+                                        </p>
+                                        <Button
+                                            type="button"
+                                            onClick={() =>
+                                                setIsStudentModalOpen(true)
+                                            }
+                                            className="mt-3 h-11 gap-1.5 rounded-xl bg-[#E2A829] px-4 text-xs font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                                        >
+                                            <Plus className="size-3.5 stroke-[2.5]" />
+                                            <span>
+                                                Buat Pengajuan Pindah Jadwal
+                                            </span>
+                                        </Button>
+                                    </div>
                                 ) : (
                                     studentContext.requests.map((r) => (
                                         <div
                                             key={r.id}
                                             className="rounded-xl border border-[#E2E8F0] p-4"
                                         >
-                                            <div className="flex items-center justify-between">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
                                                 <span className="text-xs font-bold text-[#0F172A] uppercase">
                                                     {r.type === 'permanent'
                                                         ? 'Pindah Permanen'
-                                                        : `Sementara (${r.temporary_date})`}
+                                                        : `Sementara (${formatDateId(r.temporary_date)})`}
                                                 </span>
                                                 {statusBadge(r.status)}
                                             </div>
@@ -485,7 +502,215 @@ export default function ScheduleRequestsIndex({
                                     ))
                                 )}
                             </div>
-                        </div>
+                        </section>
+
+                        {/* MODAL FORM PENGAJUAN PINDAH KELAS MURID */}
+                        <Dialog
+                            open={isStudentModalOpen}
+                            onOpenChange={setIsStudentModalOpen}
+                        >
+                            <DialogContent className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-lg flex-col gap-0 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-0 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.32)] sm:rounded-3xl">
+                                <DialogHeader className="border-b border-[#E2E8F0] bg-white px-5 py-4 pr-12 text-left sm:px-6 sm:py-5">
+                                    <DialogTitle className="font-display text-lg font-bold text-[#0F172A]">
+                                        Form Pengajuan Pindah Kelas / Jadwal
+                                    </DialogTitle>
+                                    <DialogDescription className="text-xs text-[#64748B]">
+                                        Sisa kuota pindah jadwal tahun ini:{' '}
+                                        <span className="font-mono font-semibold text-[#0F172A]">
+                                            {studentContext.remainingSwitches}/
+                                            {studentContext.maxSwitchesPerYear}
+                                        </span>
+                                    </DialogDescription>
+                                </DialogHeader>
+
+                                <form
+                                    onSubmit={(e) => {
+                                        e.preventDefault();
+                                        studentForm.post(
+                                            '/schedule-requests/student',
+                                            {
+                                                preserveScroll: true,
+                                                onSuccess: () => {
+                                                    studentForm.reset(
+                                                        'reason',
+                                                        'temporary_date',
+                                                    );
+                                                    setIsStudentModalOpen(
+                                                        false,
+                                                    );
+                                                },
+                                            },
+                                        );
+                                    }}
+                                    className="flex min-h-0 flex-1 flex-col"
+                                >
+                                    <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+                                        <div className="rounded-xl bg-[#F8FAFC] p-3.5 text-xs text-[#475569]">
+                                            Kelas Saat Ini:{' '}
+                                            <strong className="text-[#0F172A]">
+                                                {studentContext.currentClass
+                                                    ?.name ?? 'Belum ada'}
+                                            </strong>
+                                        </div>
+
+                                        <div className="grid gap-1.5">
+                                            <Label>
+                                                Jenis Perubahan Jadwal
+                                            </Label>
+                                            <select
+                                                value={studentForm.data.type}
+                                                onChange={(e) =>
+                                                    studentForm.setData(
+                                                        'type',
+                                                        e.target.value as
+                                                            | 'permanent'
+                                                            | 'temporary',
+                                                    )
+                                                }
+                                                className="h-11 rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
+                                            >
+                                                <option value="permanent">
+                                                    Pindah Kelas Permanen
+                                                </option>
+                                                <option value="temporary">
+                                                    Ganti Jadwal Sementara (1
+                                                    Pertemuan)
+                                                </option>
+                                            </select>
+                                        </div>
+
+                                        {studentForm.data.type ===
+                                            'temporary' && (
+                                            <div className="grid gap-1.5">
+                                                <Label>
+                                                    Tanggal Pertemuan Pengganti
+                                                </Label>
+                                                <Input
+                                                    type="date"
+                                                    value={
+                                                        studentForm.data
+                                                            .temporary_date
+                                                    }
+                                                    onChange={(e) =>
+                                                        studentForm.setData(
+                                                            'temporary_date',
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    required
+                                                    className="h-11 rounded-xl font-mono"
+                                                />
+                                                <InputError
+                                                    message={
+                                                        studentForm.errors
+                                                            .temporary_date
+                                                    }
+                                                />
+                                            </div>
+                                        )}
+
+                                        <div className="grid gap-1.5">
+                                            <Label>
+                                                Pilih Kelas / Jadwal Tujuan yang
+                                                Masih Ada Slot
+                                            </Label>
+                                            <select
+                                                value={
+                                                    studentForm.data.to_class_id
+                                                }
+                                                onChange={(e) =>
+                                                    studentForm.setData(
+                                                        'to_class_id',
+                                                        Number(e.target.value),
+                                                    )
+                                                }
+                                                required
+                                                className="h-11 rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
+                                            >
+                                                {studentContext.availableClasses
+                                                    .length === 0 && (
+                                                    <option value="">
+                                                        -- Tidak ada kelas lain
+                                                        yang memiliki sisa slot
+                                                        --
+                                                    </option>
+                                                )}
+                                                {studentContext.availableClasses.map(
+                                                    (c) => (
+                                                        <option
+                                                            key={c.id}
+                                                            value={c.id}
+                                                        >
+                                                            {c.name} |{' '}
+                                                            {c.days.join(', ')}{' '}
+                                                            ({c.start_time}-
+                                                            {c.end_time}) - Sisa{' '}
+                                                            {c.remaining_quota}{' '}
+                                                            slot
+                                                        </option>
+                                                    ),
+                                                )}
+                                            </select>
+                                            <InputError
+                                                message={
+                                                    studentForm.errors
+                                                        .to_class_id
+                                                }
+                                            />
+                                        </div>
+
+                                        <div className="grid gap-1.5">
+                                            <Label>Alasan Pengajuan</Label>
+                                            <textarea
+                                                rows={3}
+                                                value={studentForm.data.reason}
+                                                onChange={(e) =>
+                                                    studentForm.setData(
+                                                        'reason',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                required
+                                                placeholder="Contoh: Jadwal ekstrakurikuler sekolah berubah ke sore hari..."
+                                                className="rounded-xl border border-[#CBD5E1] p-3 text-sm"
+                                            />
+                                            <InputError
+                                                message={
+                                                    studentForm.errors.reason
+                                                }
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-col-reverse gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5 sm:flex-row sm:justify-end sm:px-6">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={() =>
+                                                setIsStudentModalOpen(false)
+                                            }
+                                            className="h-11 rounded-xl border-[#CBD5E1] px-5 font-semibold text-[#0F172A]"
+                                        >
+                                            Batal
+                                        </Button>
+                                        <Button
+                                            type="submit"
+                                            disabled={
+                                                studentForm.processing ||
+                                                studentContext.remainingSwitches <=
+                                                    0 ||
+                                                studentContext.availableClasses
+                                                    .length === 0
+                                            }
+                                            className="h-11 rounded-xl bg-[#E2A829] px-5 font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                                        >
+                                            <Send className="mr-1.5 size-4" />
+                                            Kirim Pengajuan
+                                        </Button>
+                                    </div>
+                                </form>
+                            </DialogContent>
+                        </Dialog>
                     </div>
                 )}
 
@@ -628,199 +853,282 @@ export default function ScheduleRequestsIndex({
                             </Link>
                         </div>
 
-                        <div className="grid items-start gap-6 lg:grid-cols-[410px_1fr]">
-                            <form
-                                onSubmit={(e) => {
-                                    e.preventDefault();
-                                    mentorForm.post(
-                                        '/schedule-requests/mentor',
-                                        {
-                                            preserveScroll: true,
-                                            onSuccess: () =>
-                                                mentorForm.reset(
-                                                    'session_date',
-                                                    'end_date',
-                                                    'reschedule_date',
-                                                    'reason',
-                                                ),
-                                        },
-                                    );
-                                }}
-                                className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-[0_16px_32px_-16px_rgba(15,23,42,0.06)] sm:p-6 lg:sticky lg:top-24"
-                            >
-                                <div className="space-y-1 border-b border-[#F1F5F9] pb-3.5">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <h2 className="font-display text-lg font-bold text-[#0F172A]">
+                        {mentorContext.substitutions.length > 0 && (
+                            <div className="rounded-2xl border border-[#E2A829] bg-[#FEF9C3] p-5">
+                                <h3 className="font-display text-base font-bold text-[#0F172A]">
+                                    Tugas Mengajar Pengganti untuk Anda
+                                </h3>
+                                <div className="mt-3 space-y-2">
+                                    {mentorContext.substitutions.map((s) => (
+                                        <div
+                                            key={s.id}
+                                            className="rounded-xl bg-white p-3 text-xs"
+                                        >
+                                            <span className="font-mono font-bold text-[#0F172A]">
+                                                {s.category === 'cuti' &&
+                                                s.end_date
+                                                    ? `${formatDateId(s.session_date)} s/d ${formatDateId(s.end_date)}`
+                                                    : formatDateId(
+                                                          s.session_date,
+                                                      )}
+                                            </span>{' '}
+                                            —{' '}
+                                            <strong>
+                                                {s.study_class?.name}
+                                            </strong>{' '}
+                                            ({s.study_class?.start_time}-
+                                            {s.study_class?.end_time}),
+                                            menggantikan {s.mentor?.name}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h2 className="font-display text-lg font-bold text-[#0F172A]">
+                                    {activeCategory === 'cuti'
+                                        ? 'Riwayat Pengajuan Cuti Anda'
+                                        : activeCategory === 'ganti_jadwal'
+                                          ? 'Riwayat Pengajuan Ganti Jadwal Anda'
+                                          : 'Riwayat Pengajuan Izin Anda'}
+                                </h2>
+                                <span className="rounded-lg bg-[#F1F5F9] px-2.5 py-1 font-mono text-xs font-semibold text-[#475569]">
+                                    {filteredMentorHistory.length} data
+                                </span>
+                            </div>
+
+                            <div className="mt-4 space-y-3">
+                                {filteredMentorHistory.length === 0 ? (
+                                    <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-6 text-center">
+                                        <p className="text-sm text-[#64748B]">
+                                            Belum ada riwayat{' '}
+                                            {activeCategory === 'cuti'
+                                                ? 'pengajuan cuti'
+                                                : activeCategory ===
+                                                    'ganti_jadwal'
+                                                  ? 'pengajuan ganti jadwal'
+                                                  : 'pengajuan izin'}{' '}
+                                            yang tercatat.
+                                        </p>
+                                        <Button
+                                            type="button"
+                                            onClick={() =>
+                                                setIsMentorModalOpen(true)
+                                            }
+                                            className="mt-3 h-11 gap-1.5 rounded-xl bg-[#E2A829] px-4 text-xs font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                                        >
+                                            <Plus className="size-3.5 stroke-[2.5]" />
+                                            <span>{mentorTriggerLabel}</span>
+                                        </Button>
+                                    </div>
+                                ) : (
+                                    filteredMentorHistory.map((r) => (
+                                        <div
+                                            key={r.id}
+                                            className="space-y-1.5 rounded-xl border border-[#E2E8F0] p-4"
+                                        >
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    {categoryBadge(r.category)}
+                                                    <span className="font-mono text-xs font-bold text-[#0F172A]">
+                                                        {r.category ===
+                                                            'cuti' && r.end_date
+                                                            ? `${formatDateId(r.session_date)} s/d ${formatDateId(r.end_date)}`
+                                                            : formatDateId(
+                                                                  r.session_date,
+                                                              )}
+                                                    </span>
+                                                </div>
+                                                {statusBadge(r.status)}
+                                            </div>
+
+                                            <p className="text-sm font-semibold text-[#0F172A]">
+                                                {r.study_class?.name}
+                                            </p>
+
+                                            {r.category === 'ganti_jadwal' &&
+                                                r.reschedule_date && (
+                                                    <p className="rounded-lg bg-[#F8FAFC] px-3 py-1.5 font-mono text-xs font-medium text-[#0F172A]">
+                                                        Usulan Jadwal Baru:{' '}
+                                                        {formatDateId(
+                                                            r.reschedule_date,
+                                                        )}{' '}
+                                                        (
+                                                        {
+                                                            r.reschedule_start_time
+                                                        }
+                                                        -{r.reschedule_end_time}
+                                                        )
+                                                    </p>
+                                                )}
+
+                                            <p className="text-xs text-[#475569]">
+                                                Alasan: {r.reason}
+                                            </p>
+
+                                            {r.substitute && (
+                                                <p className="text-xs font-semibold text-[#047857]">
+                                                    Digantikan oleh:{' '}
+                                                    {r.substitute.name} (
+                                                    {roleLabel(
+                                                        r.substitute.role,
+                                                    )}
+                                                    )
+                                                </p>
+                                            )}
+
+                                            {r.status === 'approved' &&
+                                                r.category === 'ganti_jadwal' &&
+                                                !r.substitute && (
+                                                    <p className="text-xs font-semibold text-[#047857]">
+                                                        Jadwal sesi berhasil
+                                                        digeser (Anda tetap
+                                                        mengajar pada jadwal
+                                                        pengganti usulan).
+                                                    </p>
+                                                )}
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        </div>
+
+                        {/* MODAL FORM PENGAJUAN MENTOR (IZIN / CUTI / GANTI JADWAL) */}
+                        <Dialog
+                            open={isMentorModalOpen}
+                            onOpenChange={setIsMentorModalOpen}
+                        >
+                            <DialogContent className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-lg flex-col gap-0 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-0 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.32)] sm:rounded-3xl">
+                                <DialogHeader className="border-b border-[#E2E8F0] bg-white px-5 py-4 pr-12 text-left sm:px-6 sm:py-5">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <DialogTitle className="font-display text-lg font-bold text-[#0F172A]">
                                             {activeCategory === 'cuti'
                                                 ? 'Form Pengajuan Cuti'
                                                 : activeCategory ===
                                                     'ganti_jadwal'
                                                   ? 'Form Ganti Jadwal Mengajar'
                                                   : 'Form Pengajuan Izin'}
-                                        </h2>
+                                        </DialogTitle>
                                         {categoryBadge(activeCategory)}
                                     </div>
-                                    <p className="text-xs leading-relaxed text-[#64748B]">
+                                    <DialogDescription className="text-xs text-[#64748B]">
                                         {activeCategory === 'cuti'
                                             ? 'Pilih cakupan kelas serta tanggal mulai hingga selesai cuti.'
                                             : activeCategory === 'ganti_jadwal'
                                               ? 'Tentukan tanggal sesi semula serta tanggal dan jam pengganti yang diusulkan.'
                                               : 'Jika disetujui, sesi ini akan digantikan oleh mentor lain atau Owner.'}
-                                    </p>
-                                </div>
+                                    </DialogDescription>
+                                </DialogHeader>
 
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor="mentor_study_class">
-                                        {activeCategory === 'cuti'
-                                            ? 'Cakupan Kelas Selama Cuti'
-                                            : 'Pilih Kelas'}
-                                    </Label>
-                                    <select
-                                        id="mentor_study_class"
-                                        value={mentorForm.data.study_class_id}
-                                        onChange={(e) => {
-                                            const raw = e.target.value;
-                                            const val =
-                                                raw === 'all'
-                                                    ? 'all'
-                                                    : Number(raw);
-                                            const picked =
-                                                typeof val === 'number'
-                                                    ? mentorContext.classes.find(
-                                                          (c) => c.id === val,
-                                                      )
-                                                    : undefined;
-                                            mentorForm.setData((prev) => ({
-                                                ...prev,
-                                                study_class_id: val,
-                                                reschedule_start_time:
-                                                    picked?.start_time ??
-                                                    prev.reschedule_start_time,
-                                                reschedule_end_time:
-                                                    picked?.end_time ??
-                                                    prev.reschedule_end_time,
-                                            }));
-                                        }}
-                                        required
-                                        className="h-11 rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A]"
-                                    >
-                                        {activeCategory === 'cuti' &&
-                                            mentorContext.classes.length >
-                                                0 && (
-                                                <option value="all">
-                                                    Semua Kelas Aktif Saya (
-                                                    {
-                                                        mentorContext.classes
-                                                            .length
-                                                    }{' '}
-                                                    kelas)
-                                                </option>
-                                            )}
-                                        {mentorContext.classes.map((c) => (
-                                            <option key={c.id} value={c.id}>
-                                                {c.name} (Sesi{' '}
-                                                {c.session_number}:{' '}
-                                                {c.start_time}-{c.end_time})
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <InputError
-                                        message={
-                                            mentorForm.errors.study_class_id
-                                        }
-                                    />
-                                </div>
-
-                                {activeCategory === 'izin' && (
-                                    <div className="grid gap-1.5">
-                                        <Label htmlFor="izin_date">
-                                            Tanggal Sesi Tidak Masuk
-                                        </Label>
-                                        <Input
-                                            id="izin_date"
-                                            type="date"
-                                            value={mentorForm.data.session_date}
-                                            onChange={(e) =>
-                                                mentorForm.setData(
-                                                    'session_date',
-                                                    e.target.value,
-                                                )
-                                            }
-                                            required
-                                            className="h-11 rounded-xl font-mono"
-                                        />
-                                        <InputError
-                                            message={
-                                                mentorForm.errors.session_date
-                                            }
-                                        />
-                                    </div>
-                                )}
-
-                                {activeCategory === 'cuti' && (
-                                    <div className="grid gap-3 sm:grid-cols-2">
-                                        <div className="grid gap-1.5">
-                                            <Label htmlFor="cuti_start">
-                                                Tanggal Mulai Cuti
-                                            </Label>
-                                            <Input
-                                                id="cuti_start"
-                                                type="date"
-                                                value={
-                                                    mentorForm.data.session_date
-                                                }
-                                                onChange={(e) =>
-                                                    mentorForm.setData(
+                                <form
+                                    onSubmit={(e) => {
+                                        e.preventDefault();
+                                        mentorForm.post(
+                                            '/schedule-requests/mentor',
+                                            {
+                                                preserveScroll: true,
+                                                onSuccess: () => {
+                                                    mentorForm.reset(
                                                         'session_date',
-                                                        e.target.value,
-                                                    )
+                                                        'end_date',
+                                                        'reschedule_date',
+                                                        'reason',
+                                                    );
+                                                    setIsMentorModalOpen(false);
+                                                },
+                                            },
+                                        );
+                                    }}
+                                    className="flex min-h-0 flex-1 flex-col"
+                                >
+                                    <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="mentor_study_class">
+                                                {activeCategory === 'cuti'
+                                                    ? 'Cakupan Kelas Selama Cuti'
+                                                    : 'Pilih Kelas'}
+                                            </Label>
+                                            <select
+                                                id="mentor_study_class"
+                                                value={
+                                                    mentorForm.data
+                                                        .study_class_id
                                                 }
+                                                onChange={(e) => {
+                                                    const raw = e.target.value;
+                                                    const val =
+                                                        raw === 'all'
+                                                            ? 'all'
+                                                            : Number(raw);
+                                                    const picked =
+                                                        typeof val === 'number'
+                                                            ? mentorContext.classes.find(
+                                                                  (c) =>
+                                                                      c.id ===
+                                                                      val,
+                                                              )
+                                                            : undefined;
+                                                    mentorForm.setData(
+                                                        (prev) => ({
+                                                            ...prev,
+                                                            study_class_id: val,
+                                                            reschedule_start_time:
+                                                                picked?.start_time ??
+                                                                prev.reschedule_start_time,
+                                                            reschedule_end_time:
+                                                                picked?.end_time ??
+                                                                prev.reschedule_end_time,
+                                                        }),
+                                                    );
+                                                }}
                                                 required
-                                                className="h-11 rounded-xl font-mono"
-                                            />
+                                                className="h-11 rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A]"
+                                            >
+                                                {activeCategory === 'cuti' &&
+                                                    mentorContext.classes
+                                                        .length > 0 && (
+                                                        <option value="all">
+                                                            Semua Kelas Aktif
+                                                            Saya (
+                                                            {
+                                                                mentorContext
+                                                                    .classes
+                                                                    .length
+                                                            }{' '}
+                                                            kelas)
+                                                        </option>
+                                                    )}
+                                                {mentorContext.classes.map(
+                                                    (c) => (
+                                                        <option
+                                                            key={c.id}
+                                                            value={c.id}
+                                                        >
+                                                            {c.name} (Sesi{' '}
+                                                            {c.session_number}:{' '}
+                                                            {c.start_time}-
+                                                            {c.end_time})
+                                                        </option>
+                                                    ),
+                                                )}
+                                            </select>
                                             <InputError
                                                 message={
                                                     mentorForm.errors
-                                                        .session_date
+                                                        .study_class_id
                                                 }
                                             />
                                         </div>
 
-                                        <div className="grid gap-1.5">
-                                            <Label htmlFor="cuti_end">
-                                                Tanggal Selesai Cuti
-                                            </Label>
-                                            <Input
-                                                id="cuti_end"
-                                                type="date"
-                                                value={mentorForm.data.end_date}
-                                                onChange={(e) =>
-                                                    mentorForm.setData(
-                                                        'end_date',
-                                                        e.target.value,
-                                                    )
-                                                }
-                                                required
-                                                className="h-11 rounded-xl font-mono"
-                                            />
-                                            <InputError
-                                                message={
-                                                    mentorForm.errors.end_date
-                                                }
-                                            />
-                                        </div>
-                                    </div>
-                                )}
-
-                                {activeCategory === 'ganti_jadwal' && (
-                                    <div className="space-y-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
-                                        <div className="grid gap-3 sm:grid-cols-2">
+                                        {activeCategory === 'izin' && (
                                             <div className="grid gap-1.5">
-                                                <Label htmlFor="orig_date">
-                                                    Tanggal Jadwal Semula
+                                                <Label htmlFor="izin_date">
+                                                    Tanggal Sesi Tidak Masuk
                                                 </Label>
                                                 <Input
-                                                    id="orig_date"
+                                                    id="izin_date"
                                                     type="date"
                                                     value={
                                                         mentorForm.data
@@ -833,7 +1141,7 @@ export default function ScheduleRequestsIndex({
                                                         )
                                                     }
                                                     required
-                                                    className="h-11 rounded-xl bg-white font-mono"
+                                                    className="h-11 rounded-xl font-mono"
                                                 />
                                                 <InputError
                                                     message={
@@ -842,308 +1150,268 @@ export default function ScheduleRequestsIndex({
                                                     }
                                                 />
                                             </div>
+                                        )}
 
-                                            <div className="grid gap-1.5">
-                                                <Label htmlFor="new_date">
-                                                    Tanggal Pengganti Usulan
-                                                </Label>
-                                                <Input
-                                                    id="new_date"
-                                                    type="date"
-                                                    value={
-                                                        mentorForm.data
-                                                            .reschedule_date
-                                                    }
-                                                    onChange={(e) =>
-                                                        mentorForm.setData(
-                                                            'reschedule_date',
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    required
-                                                    className="h-11 rounded-xl bg-white font-mono"
-                                                />
-                                                <InputError
-                                                    message={
-                                                        mentorForm.errors
-                                                            .reschedule_date
-                                                    }
-                                                />
+                                        {activeCategory === 'cuti' && (
+                                            <div className="grid gap-3 sm:grid-cols-2">
+                                                <div className="grid gap-1.5">
+                                                    <Label htmlFor="cuti_start">
+                                                        Tanggal Mulai Cuti
+                                                    </Label>
+                                                    <Input
+                                                        id="cuti_start"
+                                                        type="date"
+                                                        value={
+                                                            mentorForm.data
+                                                                .session_date
+                                                        }
+                                                        onChange={(e) =>
+                                                            mentorForm.setData(
+                                                                'session_date',
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                        required
+                                                        className="h-11 rounded-xl font-mono"
+                                                    />
+                                                    <InputError
+                                                        message={
+                                                            mentorForm.errors
+                                                                .session_date
+                                                        }
+                                                    />
+                                                </div>
+
+                                                <div className="grid gap-1.5">
+                                                    <Label htmlFor="cuti_end">
+                                                        Tanggal Selesai Cuti
+                                                    </Label>
+                                                    <Input
+                                                        id="cuti_end"
+                                                        type="date"
+                                                        value={
+                                                            mentorForm.data
+                                                                .end_date
+                                                        }
+                                                        onChange={(e) =>
+                                                            mentorForm.setData(
+                                                                'end_date',
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                        required
+                                                        className="h-11 rounded-xl font-mono"
+                                                    />
+                                                    <InputError
+                                                        message={
+                                                            mentorForm.errors
+                                                                .end_date
+                                                        }
+                                                    />
+                                                </div>
                                             </div>
-                                        </div>
+                                        )}
 
-                                        <div className="grid grid-cols-2 gap-3">
-                                            <div className="grid gap-1.5">
-                                                <Label htmlFor="new_start">
-                                                    Jam Mulai Usulan
-                                                </Label>
-                                                <Input
-                                                    id="new_start"
-                                                    type="time"
-                                                    value={
-                                                        mentorForm.data
-                                                            .reschedule_start_time
-                                                    }
-                                                    onChange={(e) =>
-                                                        mentorForm.setData(
-                                                            'reschedule_start_time',
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    required
-                                                    className="h-11 rounded-xl bg-white font-mono"
-                                                />
-                                                <InputError
-                                                    message={
-                                                        mentorForm.errors
-                                                            .reschedule_start_time
-                                                    }
-                                                />
-                                            </div>
-
-                                            <div className="grid gap-1.5">
-                                                <Label htmlFor="new_end">
-                                                    Jam Selesai Usulan
-                                                </Label>
-                                                <Input
-                                                    id="new_end"
-                                                    type="time"
-                                                    value={
-                                                        mentorForm.data
-                                                            .reschedule_end_time
-                                                    }
-                                                    onChange={(e) =>
-                                                        mentorForm.setData(
-                                                            'reschedule_end_time',
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    required
-                                                    className="h-11 rounded-xl bg-white font-mono"
-                                                />
-                                                <InputError
-                                                    message={
-                                                        mentorForm.errors
-                                                            .reschedule_end_time
-                                                    }
-                                                />
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
-
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor="mentor_reason">
-                                        {activeCategory === 'cuti'
-                                            ? 'Keterangan / Alasan Cuti'
-                                            : activeCategory === 'ganti_jadwal'
-                                              ? 'Alasan Pergeseran Jadwal'
-                                              : 'Alasan Izin Tidak Mengajar'}
-                                    </Label>
-                                    <textarea
-                                        id="mentor_reason"
-                                        rows={3}
-                                        value={mentorForm.data.reason}
-                                        onChange={(e) =>
-                                            mentorForm.setData(
-                                                'reason',
-                                                e.target.value,
-                                            )
-                                        }
-                                        required
-                                        placeholder={
-                                            activeCategory === 'cuti'
-                                                ? 'Contoh: Pelaksanaan KKN kampus / acara keluarga luar kota...'
-                                                : activeCategory ===
-                                                    'ganti_jadwal'
-                                                  ? 'Contoh: Bentrok jadwal ujian praktikum sore, diusulkan geser ke Sabtu...'
-                                                  : 'Contoh: Sakit demam / ujian tengah semester kampus...'
-                                        }
-                                        className="rounded-xl border border-[#CBD5E1] p-3 text-sm text-[#0F172A]"
-                                    />
-                                    <InputError
-                                        message={mentorForm.errors.reason}
-                                    />
-                                </div>
-
-                                <Button
-                                    type="submit"
-                                    disabled={
-                                        mentorForm.processing ||
-                                        mentorContext.classes.length === 0
-                                    }
-                                    className="h-11 w-full rounded-xl bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
-                                >
-                                    <Send className="mr-1.5 size-4" />
-                                    {activeCategory === 'cuti'
-                                        ? 'Kirim Pengajuan Cuti'
-                                        : activeCategory === 'ganti_jadwal'
-                                          ? 'Kirim Pengajuan Ganti Jadwal'
-                                          : 'Kirim Pengajuan Izin'}
-                                </Button>
-                            </form>
-
-                            <div className="space-y-6">
-                                {mentorContext.substitutions.length > 0 && (
-                                    <div className="rounded-2xl border border-[#E2A829] bg-[#FEF9C3] p-5">
-                                        <h3 className="font-display text-base font-bold text-[#0F172A]">
-                                            Tugas Mengajar Pengganti untuk Anda
-                                        </h3>
-                                        <div className="mt-3 space-y-2">
-                                            {mentorContext.substitutions.map(
-                                                (s) => (
-                                                    <div
-                                                        key={s.id}
-                                                        className="rounded-xl bg-white p-3 text-xs"
-                                                    >
-                                                        <span className="font-mono font-bold text-[#0F172A]">
-                                                            {s.category ===
-                                                                'cuti' &&
-                                                            s.end_date
-                                                                ? `${formatDateId(s.session_date)} s/d ${formatDateId(s.end_date)}`
-                                                                : formatDateId(
-                                                                      s.session_date,
-                                                                  )}
-                                                        </span>{' '}
-                                                        —{' '}
-                                                        <strong>
-                                                            {
-                                                                s.study_class
-                                                                    ?.name
+                                        {activeCategory === 'ganti_jadwal' && (
+                                            <div className="space-y-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
+                                                <div className="grid gap-3 sm:grid-cols-2">
+                                                    <div className="grid gap-1.5">
+                                                        <Label htmlFor="orig_date">
+                                                            Tanggal Jadwal
+                                                            Semula
+                                                        </Label>
+                                                        <Input
+                                                            id="orig_date"
+                                                            type="date"
+                                                            value={
+                                                                mentorForm.data
+                                                                    .session_date
                                                             }
-                                                        </strong>{' '}
-                                                        (
-                                                        {
-                                                            s.study_class
-                                                                ?.start_time
-                                                        }
-                                                        -
-                                                        {
-                                                            s.study_class
-                                                                ?.end_time
-                                                        }
-                                                        ), menggantikan{' '}
-                                                        {s.mentor?.name}
+                                                            onChange={(e) =>
+                                                                mentorForm.setData(
+                                                                    'session_date',
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            required
+                                                            className="h-11 rounded-xl bg-white font-mono"
+                                                        />
+                                                        <InputError
+                                                            message={
+                                                                mentorForm
+                                                                    .errors
+                                                                    .session_date
+                                                            }
+                                                        />
                                                     </div>
-                                                ),
-                                            )}
-                                        </div>
-                                    </div>
-                                )}
 
-                                <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <h2 className="font-display text-lg font-bold text-[#0F172A]">
-                                            {activeCategory === 'cuti'
-                                                ? 'Riwayat Pengajuan Cuti Anda'
-                                                : activeCategory ===
-                                                    'ganti_jadwal'
-                                                  ? 'Riwayat Pengajuan Ganti Jadwal Anda'
-                                                  : 'Riwayat Pengajuan Izin Anda'}
-                                        </h2>
-                                        <span className="rounded-lg bg-[#F1F5F9] px-2.5 py-1 font-mono text-xs font-semibold text-[#475569]">
-                                            {filteredMentorHistory.length} data
-                                        </span>
-                                    </div>
+                                                    <div className="grid gap-1.5">
+                                                        <Label htmlFor="new_date">
+                                                            Tanggal Pengganti
+                                                            Usulan
+                                                        </Label>
+                                                        <Input
+                                                            id="new_date"
+                                                            type="date"
+                                                            value={
+                                                                mentorForm.data
+                                                                    .reschedule_date
+                                                            }
+                                                            onChange={(e) =>
+                                                                mentorForm.setData(
+                                                                    'reschedule_date',
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            required
+                                                            className="h-11 rounded-xl bg-white font-mono"
+                                                        />
+                                                        <InputError
+                                                            message={
+                                                                mentorForm
+                                                                    .errors
+                                                                    .reschedule_date
+                                                            }
+                                                        />
+                                                    </div>
+                                                </div>
 
-                                    <div className="mt-4 space-y-3">
-                                        {filteredMentorHistory.length === 0 ? (
-                                            <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-6 text-center text-sm text-[#64748B]">
-                                                Belum ada riwayat{' '}
+                                                <div className="grid grid-cols-2 gap-3">
+                                                    <div className="grid gap-1.5">
+                                                        <Label htmlFor="new_start">
+                                                            Jam Mulai Usulan
+                                                        </Label>
+                                                        <Input
+                                                            id="new_start"
+                                                            type="time"
+                                                            value={
+                                                                mentorForm.data
+                                                                    .reschedule_start_time
+                                                            }
+                                                            onChange={(e) =>
+                                                                mentorForm.setData(
+                                                                    'reschedule_start_time',
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            required
+                                                            className="h-11 rounded-xl bg-white font-mono"
+                                                        />
+                                                        <InputError
+                                                            message={
+                                                                mentorForm
+                                                                    .errors
+                                                                    .reschedule_start_time
+                                                            }
+                                                        />
+                                                    </div>
+
+                                                    <div className="grid gap-1.5">
+                                                        <Label htmlFor="new_end">
+                                                            Jam Selesai Usulan
+                                                        </Label>
+                                                        <Input
+                                                            id="new_end"
+                                                            type="time"
+                                                            value={
+                                                                mentorForm.data
+                                                                    .reschedule_end_time
+                                                            }
+                                                            onChange={(e) =>
+                                                                mentorForm.setData(
+                                                                    'reschedule_end_time',
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            required
+                                                            className="h-11 rounded-xl bg-white font-mono"
+                                                        />
+                                                        <InputError
+                                                            message={
+                                                                mentorForm
+                                                                    .errors
+                                                                    .reschedule_end_time
+                                                            }
+                                                        />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="mentor_reason">
                                                 {activeCategory === 'cuti'
-                                                    ? 'pengajuan cuti'
+                                                    ? 'Keterangan / Alasan Cuti'
                                                     : activeCategory ===
                                                         'ganti_jadwal'
-                                                      ? 'pengajuan ganti jadwal'
-                                                      : 'pengajuan izin'}{' '}
-                                                yang tercatat.
-                                            </div>
-                                        ) : (
-                                            filteredMentorHistory.map((r) => (
-                                                <div
-                                                    key={r.id}
-                                                    className="space-y-1.5 rounded-xl border border-[#E2E8F0] p-4"
-                                                >
-                                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                                        <div className="flex flex-wrap items-center gap-2">
-                                                            {categoryBadge(
-                                                                r.category,
-                                                            )}
-                                                            <span className="font-mono text-xs font-bold text-[#0F172A]">
-                                                                {r.category ===
-                                                                    'cuti' &&
-                                                                r.end_date
-                                                                    ? `${formatDateId(r.session_date)} s/d ${formatDateId(r.end_date)}`
-                                                                    : formatDateId(
-                                                                          r.session_date,
-                                                                      )}
-                                                            </span>
-                                                        </div>
-                                                        {statusBadge(r.status)}
-                                                    </div>
-
-                                                    <p className="text-sm font-semibold text-[#0F172A]">
-                                                        {r.study_class?.name}
-                                                    </p>
-
-                                                    {r.category ===
-                                                        'ganti_jadwal' &&
-                                                        r.reschedule_date && (
-                                                            <p className="rounded-lg bg-[#F8FAFC] px-3 py-1.5 font-mono text-xs font-medium text-[#0F172A]">
-                                                                Usulan Jadwal
-                                                                Baru:{' '}
-                                                                {formatDateId(
-                                                                    r.reschedule_date,
-                                                                )}{' '}
-                                                                (
-                                                                {
-                                                                    r.reschedule_start_time
-                                                                }
-                                                                -
-                                                                {
-                                                                    r.reschedule_end_time
-                                                                }
-                                                                )
-                                                            </p>
-                                                        )}
-
-                                                    <p className="text-xs text-[#475569]">
-                                                        Alasan: {r.reason}
-                                                    </p>
-
-                                                    {r.substitute && (
-                                                        <p className="text-xs font-semibold text-[#047857]">
-                                                            Digantikan oleh:{' '}
-                                                            {r.substitute.name}{' '}
-                                                            (
-                                                            {roleLabel(
-                                                                r.substitute
-                                                                    .role,
-                                                            )}
-                                                            )
-                                                        </p>
-                                                    )}
-
-                                                    {r.status === 'approved' &&
-                                                        r.category ===
-                                                            'ganti_jadwal' &&
-                                                        !r.substitute && (
-                                                            <p className="text-xs font-semibold text-[#047857]">
-                                                                Jadwal sesi
-                                                                berhasil digeser
-                                                                (Anda tetap
-                                                                mengajar pada
-                                                                jadwal pengganti
-                                                                usulan).
-                                                            </p>
-                                                        )}
-                                                </div>
-                                            ))
-                                        )}
+                                                      ? 'Alasan Pergeseran Jadwal'
+                                                      : 'Alasan Izin Tidak Mengajar'}
+                                            </Label>
+                                            <textarea
+                                                id="mentor_reason"
+                                                rows={3}
+                                                value={mentorForm.data.reason}
+                                                onChange={(e) =>
+                                                    mentorForm.setData(
+                                                        'reason',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                required
+                                                placeholder={
+                                                    activeCategory === 'cuti'
+                                                        ? 'Contoh: Pelaksanaan KKN kampus / acara keluarga luar kota...'
+                                                        : activeCategory ===
+                                                            'ganti_jadwal'
+                                                          ? 'Contoh: Bentrok jadwal ujian praktikum sore, diusulkan geser ke Sabtu...'
+                                                          : 'Contoh: Sakit demam / ujian tengah semester kampus...'
+                                                }
+                                                className="rounded-xl border border-[#CBD5E1] p-3 text-sm text-[#0F172A]"
+                                            />
+                                            <InputError
+                                                message={
+                                                    mentorForm.errors.reason
+                                                }
+                                            />
+                                        </div>
                                     </div>
-                                </div>
-                            </div>
-                        </div>
+
+                                    <div className="flex flex-col-reverse gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5 sm:flex-row sm:justify-end sm:px-6">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={() =>
+                                                setIsMentorModalOpen(false)
+                                            }
+                                            className="h-11 rounded-xl border-[#CBD5E1] px-5 font-semibold text-[#0F172A]"
+                                        >
+                                            Batal
+                                        </Button>
+                                        <Button
+                                            type="submit"
+                                            disabled={
+                                                mentorForm.processing ||
+                                                mentorContext.classes.length ===
+                                                    0
+                                            }
+                                            className="h-11 rounded-xl bg-[#E2A829] px-5 font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                                        >
+                                            <Send className="mr-1.5 size-4" />
+                                            {activeCategory === 'cuti'
+                                                ? 'Kirim Pengajuan Cuti'
+                                                : activeCategory ===
+                                                    'ganti_jadwal'
+                                                  ? 'Kirim Pengajuan Ganti Jadwal'
+                                                  : 'Kirim Pengajuan Izin'}
+                                        </Button>
+                                    </div>
+                                </form>
+                            </DialogContent>
+                        </Dialog>
                     </div>
                 )}
 
@@ -1165,7 +1433,7 @@ export default function ScheduleRequestsIndex({
                                             key={r.id}
                                             className="space-y-2 rounded-xl border border-[#E2E8F0] p-4"
                                         >
-                                            <div className="flex items-center justify-between">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
                                                 <p className="font-semibold text-[#0F172A]">
                                                     {r.student?.user?.name}{' '}
                                                     <span className="font-mono text-xs text-[#64748B]">
@@ -1184,7 +1452,7 @@ export default function ScheduleRequestsIndex({
                                                 <strong>
                                                     {r.type === 'permanent'
                                                         ? 'Permanen'
-                                                        : `Sementara (${r.temporary_date})`}
+                                                        : `Sementara (${formatDateId(r.temporary_date)})`}
                                                 </strong>{' '}
                                                 | {r.from_class?.name} {'->'}{' '}
                                                 <strong>
@@ -1196,43 +1464,24 @@ export default function ScheduleRequestsIndex({
                                             </p>
 
                                             {r.status === 'pending' && (
-                                                <div className="flex gap-2 pt-2">
+                                                <div className="pt-2">
                                                     <Button
                                                         type="button"
                                                         size="sm"
-                                                        onClick={() =>
-                                                            router.post(
-                                                                `/schedule-requests/student/${r.id}/review`,
-                                                                {
-                                                                    decision:
-                                                                        'approved',
-                                                                },
-                                                            )
-                                                        }
-                                                        className="bg-[#E2A829] font-semibold text-[#0F172A]"
+                                                        onClick={() => {
+                                                            setReviewStudentTarget(
+                                                                r,
+                                                            );
+                                                            setReviewStudentNote(
+                                                                '',
+                                                            );
+                                                        }}
+                                                        className="min-h-11 gap-1.5 rounded-xl bg-[#E2A829] px-4 font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
                                                     >
-                                                        <Check className="mr-1 size-3.5" />
-                                                        ACC Pindah
-                                                    </Button>
-                                                    <Button
-                                                        type="button"
-                                                        size="sm"
-                                                        variant="outline"
-                                                        onClick={() =>
-                                                            router.post(
-                                                                `/schedule-requests/student/${r.id}/review`,
-                                                                {
-                                                                    decision:
-                                                                        'rejected',
-                                                                    review_note:
-                                                                        'Jadwal tidak memungkinkan',
-                                                                },
-                                                            )
-                                                        }
-                                                        className="border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]"
-                                                    >
-                                                        <X className="mr-1 size-3.5" />
-                                                        Tolak
+                                                        <ClipboardCheck className="size-3.5" />
+                                                        <span>
+                                                            Proses Pengajuan
+                                                        </span>
                                                     </Button>
                                                 </div>
                                             )}
@@ -1249,7 +1498,6 @@ export default function ScheduleRequestsIndex({
                                     Mentor
                                 </h2>
 
-                                {/* Filter Kategori agar Data Alasan Ketidakhadiran Mentor Jelas */}
                                 <div className="flex flex-wrap gap-1.5">
                                     {(
                                         [
@@ -1277,7 +1525,7 @@ export default function ScheduleRequestsIndex({
                                             onClick={() =>
                                                 setStaffFilter(tab.key)
                                             }
-                                            className={`min-h-9 rounded-xl px-3 text-xs font-semibold transition-colors ${
+                                            className={`min-h-11 rounded-xl px-3 text-xs font-semibold transition-colors ${
                                                 staffFilter === tab.key
                                                     ? 'bg-[#0F172A] text-[#E2A829]'
                                                     : 'border border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:text-[#0F172A]'
@@ -1299,8 +1547,6 @@ export default function ScheduleRequestsIndex({
                                     filteredStaffMentorRequests.map((m) => {
                                         const cat: MentorCategory =
                                             m.category ?? 'izin';
-                                        const needsSubstitute =
-                                            cat === 'izin' || cat === 'cuti';
 
                                         return (
                                             <div
@@ -1351,120 +1597,26 @@ export default function ScheduleRequestsIndex({
                                                 )}
 
                                                 {m.status === 'pending' && (
-                                                    <div className="space-y-2 border-t border-[#F1F5F9] pt-2.5">
-                                                        <Label className="text-xs">
-                                                            {needsSubstitute
-                                                                ? 'Pilih Pengajar Pengganti (Wajib untuk Izin/Cuti)'
-                                                                : 'Pengajar Pengganti (Opsional bila tukar mentor)'}
-                                                        </Label>
-                                                        <select
-                                                            value={
-                                                                subSelect[
-                                                                    m.id
-                                                                ] ?? ''
-                                                            }
-                                                            onChange={(e) =>
-                                                                setSubSelect(
-                                                                    (prev) => ({
-                                                                        ...prev,
-                                                                        [m.id]: e
-                                                                            .target
-                                                                            .value
-                                                                            ? Number(
-                                                                                  e
-                                                                                      .target
-                                                                                      .value,
-                                                                              )
-                                                                            : '',
-                                                                    }),
-                                                                )
-                                                            }
-                                                            className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs"
+                                                    <div className="pt-2">
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            onClick={() => {
+                                                                setReviewMentorTarget(
+                                                                    m,
+                                                                );
+                                                                setReviewMentorSubId(
+                                                                    '',
+                                                                );
+                                                            }}
+                                                            className="min-h-11 gap-1.5 rounded-xl bg-[#E2A829] px-4 font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
                                                         >
-                                                            <option value="">
-                                                                {needsSubstitute
-                                                                    ? '-- Pilih Pengajar Pengganti --'
-                                                                    : '-- Tanpa Pengganti (Mentor Mengajar di Jadwal Baru) --'}
-                                                            </option>
-                                                            {staffContext.substituteCandidates
-                                                                .filter(
-                                                                    (cand) =>
-                                                                        cand.id !==
-                                                                        m.mentor
-                                                                            ?.id,
-                                                                )
-                                                                .map((cand) => (
-                                                                    <option
-                                                                        key={
-                                                                            cand.id
-                                                                        }
-                                                                        value={
-                                                                            cand.id
-                                                                        }
-                                                                    >
-                                                                        {
-                                                                            cand.name
-                                                                        }{' '}
-                                                                        (
-                                                                        {cand.role ===
-                                                                        'master'
-                                                                            ? 'Owner Langsung Mengajar'
-                                                                            : 'Mentor Pengganti'}
-                                                                        )
-                                                                    </option>
-                                                                ))}
-                                                        </select>
-                                                        <div className="flex flex-wrap gap-2">
-                                                            <Button
-                                                                type="button"
-                                                                size="sm"
-                                                                disabled={
-                                                                    needsSubstitute &&
-                                                                    !subSelect[
-                                                                        m.id
-                                                                    ]
-                                                                }
-                                                                onClick={() =>
-                                                                    router.post(
-                                                                        `/schedule-requests/mentor/${m.id}/review`,
-                                                                        {
-                                                                            decision:
-                                                                                'approved',
-                                                                            substitute_user_id:
-                                                                                subSelect[
-                                                                                    m
-                                                                                        .id
-                                                                                ] ||
-                                                                                null,
-                                                                        },
-                                                                    )
-                                                                }
-                                                                className="min-h-10 bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
-                                                            >
-                                                                <Check className="mr-1 size-3.5" />
-                                                                {needsSubstitute
-                                                                    ? 'ACC & Tugaskan Pengganti'
-                                                                    : 'ACC Ganti Jadwal'}
-                                                            </Button>
-                                                            <Button
-                                                                type="button"
-                                                                size="sm"
-                                                                variant="outline"
-                                                                onClick={() =>
-                                                                    router.post(
-                                                                        `/schedule-requests/mentor/${m.id}/review`,
-                                                                        {
-                                                                            decision:
-                                                                                'rejected',
-                                                                        },
-                                                                    )
-                                                                }
-                                                                className="min-h-10 border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C]"
-                                                            >
-                                                                <X className="mr-1 size-3.5" />
-                                                                Tolak
-                                                            </Button>
-                                                        </div>
+                                                            <ClipboardCheck className="size-3.5" />
+                                                            <span>
+                                                                Proses & Pilih
+                                                                Pengganti
+                                                            </span>
+                                                        </Button>
                                                     </div>
                                                 )}
                                             </div>
@@ -1473,6 +1625,255 @@ export default function ScheduleRequestsIndex({
                                 )}
                             </div>
                         </section>
+
+                        {/* MODAL PROSES PENGAJUAN MURID (STAFF) */}
+                        <Dialog
+                            open={reviewStudentTarget !== null}
+                            onOpenChange={(open) => {
+                                if (!open) setReviewStudentTarget(null);
+                            }}
+                        >
+                            <DialogContent className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-md flex-col gap-0 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-0 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.32)] sm:rounded-3xl">
+                                <DialogHeader className="border-b border-[#E2E8F0] bg-white px-5 py-4 pr-12 text-left sm:px-6 sm:py-5">
+                                    <DialogTitle className="font-display text-lg font-bold text-[#0F172A]">
+                                        Proses Pengajuan Pindah Kelas Murid
+                                    </DialogTitle>
+                                    <DialogDescription className="text-xs text-[#64748B]">
+                                        Tinjau permohonan perubahan jadwal murid
+                                        sebelum menyetujui atau menolak.
+                                    </DialogDescription>
+                                </DialogHeader>
+
+                                <form
+                                    onSubmit={(e) => {
+                                        e.preventDefault();
+                                        submitStudentReview('approved');
+                                    }}
+                                    className="flex min-h-0 flex-1 flex-col"
+                                >
+                                    <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+                                        {reviewStudentTarget && (
+                                            <div className="space-y-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-xs">
+                                                <p className="font-semibold text-[#0F172A]">
+                                                    {
+                                                        reviewStudentTarget
+                                                            .student?.user?.name
+                                                    }{' '}
+                                                    (
+                                                    {
+                                                        reviewStudentTarget
+                                                            .student
+                                                            ?.student_code
+                                                    }
+                                                    )
+                                                </p>
+                                                <p className="text-[#334155]">
+                                                    {
+                                                        reviewStudentTarget
+                                                            .from_class?.name
+                                                    }{' '}
+                                                    {'->'}{' '}
+                                                    <strong>
+                                                        {
+                                                            reviewStudentTarget
+                                                                .to_class?.name
+                                                        }
+                                                    </strong>
+                                                </p>
+                                                <p className="text-[#64748B]">
+                                                    Alasan:{' '}
+                                                    {reviewStudentTarget.reason}
+                                                </p>
+                                            </div>
+                                        )}
+
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="student_review_note">
+                                                Catatan Admin (Opsional)
+                                            </Label>
+                                            <textarea
+                                                id="student_review_note"
+                                                rows={3}
+                                                value={reviewStudentNote}
+                                                onChange={(e) =>
+                                                    setReviewStudentNote(
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                placeholder="Contoh: Disetujui mulai minggu ini / Kuota penuh..."
+                                                className="rounded-xl border border-[#CBD5E1] p-3 text-sm"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-col-reverse gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5 sm:flex-row sm:justify-end sm:px-6">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            disabled={reviewProcessing}
+                                            onClick={() =>
+                                                submitStudentReview('rejected')
+                                            }
+                                            className="h-11 rounded-xl border-[#FECDD3] bg-[#FFF1F2] font-semibold text-[#BE123C] hover:bg-[#FFE4E6]"
+                                        >
+                                            <X className="mr-1.5 size-4" />
+                                            Tolak
+                                        </Button>
+                                        <Button
+                                            type="submit"
+                                            disabled={reviewProcessing}
+                                            className="h-11 rounded-xl bg-[#E2A829] px-5 font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                                        >
+                                            <Check className="mr-1.5 size-4" />
+                                            ACC Pindah Jadwal
+                                        </Button>
+                                    </div>
+                                </form>
+                            </DialogContent>
+                        </Dialog>
+
+                        {/* MODAL PROSES PENGAJUAN MENTOR (STAFF) */}
+                        <Dialog
+                            open={reviewMentorTarget !== null}
+                            onOpenChange={(open) => {
+                                if (!open) setReviewMentorTarget(null);
+                            }}
+                        >
+                            <DialogContent className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-md flex-col gap-0 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-0 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.32)] sm:rounded-3xl">
+                                <DialogHeader className="border-b border-[#E2E8F0] bg-white px-5 py-4 pr-12 text-left sm:px-6 sm:py-5">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <DialogTitle className="font-display text-lg font-bold text-[#0F172A]">
+                                            Proses Pengajuan Mentor
+                                        </DialogTitle>
+                                        {categoryBadge(reviewMentorCat)}
+                                    </div>
+                                    <DialogDescription className="text-xs text-[#64748B]">
+                                        Tetapkan pengajar pengganti atau setujui
+                                        pergeseran jadwal mengajar.
+                                    </DialogDescription>
+                                </DialogHeader>
+
+                                <form
+                                    onSubmit={(e) => {
+                                        e.preventDefault();
+                                        submitMentorReview('approved');
+                                    }}
+                                    className="flex min-h-0 flex-1 flex-col"
+                                >
+                                    <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+                                        {reviewMentorTarget && (
+                                            <div className="space-y-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-xs">
+                                                <p className="font-semibold text-[#0F172A]">
+                                                    {
+                                                        reviewMentorTarget
+                                                            .mentor?.name
+                                                    }{' '}
+                                                    —{' '}
+                                                    {
+                                                        reviewMentorTarget
+                                                            .study_class?.name
+                                                    }
+                                                </p>
+                                                <p className="font-mono text-[#334155]">
+                                                    {reviewMentorCat ===
+                                                        'cuti' &&
+                                                    reviewMentorTarget.end_date
+                                                        ? `${formatDateId(reviewMentorTarget.session_date)} s/d ${formatDateId(reviewMentorTarget.end_date)}`
+                                                        : reviewMentorCat ===
+                                                            'ganti_jadwal'
+                                                          ? `${formatDateId(reviewMentorTarget.session_date)} -> ${formatDateId(reviewMentorTarget.reschedule_date)} (${reviewMentorTarget.reschedule_start_time}-${reviewMentorTarget.reschedule_end_time})`
+                                                          : formatDateId(
+                                                                reviewMentorTarget.session_date,
+                                                            )}
+                                                </p>
+                                                <p className="text-[#64748B]">
+                                                    Alasan:{' '}
+                                                    {reviewMentorTarget.reason}
+                                                </p>
+                                            </div>
+                                        )}
+
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="mentor_sub_select">
+                                                {reviewMentorNeedsSub
+                                                    ? 'Pilih Pengajar Pengganti (Wajib untuk Izin/Cuti)'
+                                                    : 'Pengajar Pengganti (Opsional bila tukar mentor)'}
+                                            </Label>
+                                            <select
+                                                id="mentor_sub_select"
+                                                value={reviewMentorSubId}
+                                                onChange={(e) =>
+                                                    setReviewMentorSubId(
+                                                        e.target.value
+                                                            ? Number(
+                                                                  e.target
+                                                                      .value,
+                                                              )
+                                                            : '',
+                                                    )
+                                                }
+                                                className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
+                                            >
+                                                <option value="">
+                                                    {reviewMentorNeedsSub
+                                                        ? '-- Pilih Pengajar Pengganti --'
+                                                        : '-- Tanpa Pengganti (Mentor Mengajar di Jadwal Baru) --'}
+                                                </option>
+                                                {staffContext.substituteCandidates
+                                                    .filter(
+                                                        (cand) =>
+                                                            cand.id !==
+                                                            reviewMentorTarget
+                                                                ?.mentor?.id,
+                                                    )
+                                                    .map((cand) => (
+                                                        <option
+                                                            key={cand.id}
+                                                            value={cand.id}
+                                                        >
+                                                            {cand.name} (
+                                                            {cand.role ===
+                                                            'master'
+                                                                ? 'Owner Langsung Mengajar'
+                                                                : 'Mentor Pengganti'}
+                                                            )
+                                                        </option>
+                                                    ))}
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-col-reverse gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5 sm:flex-row sm:justify-end sm:px-6">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            disabled={reviewProcessing}
+                                            onClick={() =>
+                                                submitMentorReview('rejected')
+                                            }
+                                            className="h-11 rounded-xl border-[#FECDD3] bg-[#FFF1F2] font-semibold text-[#BE123C] hover:bg-[#FFE4E6]"
+                                        >
+                                            <X className="mr-1.5 size-4" />
+                                            Tolak
+                                        </Button>
+                                        <Button
+                                            type="submit"
+                                            disabled={
+                                                reviewProcessing ||
+                                                (reviewMentorNeedsSub &&
+                                                    !reviewMentorSubId)
+                                            }
+                                            className="h-11 rounded-xl bg-[#E2A829] px-5 font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                                        >
+                                            <Check className="mr-1.5 size-4" />
+                                            {reviewMentorNeedsSub
+                                                ? 'ACC & Tugaskan Pengganti'
+                                                : 'ACC Ganti Jadwal'}
+                                        </Button>
+                                    </div>
+                                </form>
+                            </DialogContent>
+                        </Dialog>
                     </div>
                 )}
             </div>

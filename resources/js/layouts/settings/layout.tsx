@@ -48,7 +48,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
             </div>
 
             <div>
-                <h1 className="font-display text-[clamp(1.375rem,2.3vw,1.75rem)] font-bold tracking-tight text-[#0F172A]">
+                <h1 className="font-display text-[clamp(1.5rem,2.5vw,2rem)] leading-tight font-bold tracking-tight text-[#0F172A]">
                     Pengaturan Akun & Keamanan
                 </h1>
                 <p className="mt-1 text-sm text-[#475569]">

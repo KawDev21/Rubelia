@@ -1,7 +1,23 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Download, FileSpreadsheet, Lock, Send } from 'lucide-react';
+import {
+    CheckCircle2,
+    Download,
+    FileSpreadsheet,
+    Lock,
+    MessageSquarePlus,
+    PenLine,
+    Send,
+} from 'lucide-react';
+import { useState } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 
 type Props = {
@@ -38,6 +54,8 @@ export default function EvaluationsIndex({
     reviews = [],
     studentTarget,
 }: Props) {
+    const [modalOpen, setModalOpen] = useState(false);
+
     const form = useForm({
         mentor_id: studentTarget?.mentor_id ?? 0,
         review_text: studentTarget?.submitted_text ?? '',
@@ -50,7 +68,7 @@ export default function EvaluationsIndex({
 
                 <div className="mx-auto max-w-2xl space-y-6">
                     <div>
-                        <h1 className="font-display text-2xl font-bold text-[#0F172A]">
+                        <h1 className="font-display text-[clamp(1.5rem,2.5vw,2rem)] leading-tight font-bold tracking-tight text-[#0F172A]">
                             Penilaian Akhir Tahun Mentor ({evaluationYear})
                         </h1>
                         <p className="text-sm text-[#475569]">
@@ -80,59 +98,139 @@ export default function EvaluationsIndex({
                             kelas saat ini.
                         </div>
                     ) : (
-                        <form
-                            onSubmit={(e) => {
-                                e.preventDefault();
-                                form.post('/evaluations');
-                            }}
-                            className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-6"
-                        >
-                            <div className="rounded-xl bg-[#F8FAFC] p-4">
-                                <p className="text-xs text-[#64748B]">
-                                    Mentor yang Dinilai
-                                </p>
-                                <p className="font-display text-lg font-bold text-[#0F172A]">
-                                    {studentTarget.mentor_name}
-                                </p>
-                                <p className="text-xs text-[#475569]">
-                                    Kelas: {studentTarget.class_name}
-                                </p>
+                        <>
+                            <div className="space-y-4 rounded-2xl border border-[#E2E8F0] bg-white p-6">
+                                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                                    <div>
+                                        <p className="text-xs font-semibold tracking-wide text-[#64748B] uppercase">
+                                            Mentor yang Dinilai
+                                        </p>
+                                        <p className="mt-1 font-display text-xl font-bold text-[#0F172A]">
+                                            {studentTarget.mentor_name}
+                                        </p>
+                                        <p className="text-xs text-[#475569]">
+                                            Kelas: {studentTarget.class_name}
+                                        </p>
+                                    </div>
+
+                                    <Button
+                                        type="button"
+                                        onClick={() => setModalOpen(true)}
+                                        className="h-11 rounded-xl bg-[#E2A829] px-5 font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                                    >
+                                        {studentTarget.already_submitted ? (
+                                            <>
+                                                <PenLine className="mr-1.5 size-4" />
+                                                Edit Ulasan Evaluasi
+                                            </>
+                                        ) : (
+                                            <>
+                                                <MessageSquarePlus className="mr-1.5 size-4" />
+                                                Tulis Penilaian Mentor
+                                            </>
+                                        )}
+                                    </Button>
+                                </div>
+
+                                {studentTarget.already_submitted &&
+                                    studentTarget.submitted_text && (
+                                        <div className="space-y-1.5 rounded-xl border border-emerald-200 bg-[#ECFDF5]/60 p-4">
+                                            <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#047857]">
+                                                <CheckCircle2 className="size-3.5" />
+                                                Ulasan Anda Telah Terkirim
+                                            </p>
+                                            <p className="text-sm leading-relaxed text-[#0F172A]">
+                                                {studentTarget.submitted_text}
+                                            </p>
+                                        </div>
+                                    )}
                             </div>
 
-                            <div className="grid gap-1.5">
-                                <Label>
-                                    Tuliskan ulasan tentang cara mengajar,
-                                    ketepatan waktu, keramahan, dan masukan
-                                    untuk Mentor
-                                </Label>
-                                <textarea
-                                    rows={6}
-                                    value={form.data.review_text}
-                                    onChange={(e) =>
-                                        form.setData(
-                                            'review_text',
-                                            e.target.value,
-                                        )
-                                    }
-                                    required
-                                    minLength={10}
-                                    placeholder="Ceritakan pengalaman belajar bersama mentor di kelas..."
-                                    className="rounded-xl border border-[#CBD5E1] p-3.5 text-sm"
-                                />
-                                <InputError message={form.errors.review_text} />
-                            </div>
-
-                            <Button
-                                type="submit"
-                                disabled={form.processing}
-                                className="h-11 w-full bg-[#E2A829] font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                            <Dialog
+                                open={modalOpen}
+                                onOpenChange={setModalOpen}
                             >
-                                <Send className="mr-1.5 size-4" />
-                                {studentTarget.already_submitted
-                                    ? 'Perbarui Ulasan Evaluasi'
-                                    : 'Kirim Penilaian Akhir Tahun'}
-                            </Button>
-                        </form>
+                                <DialogContent className="flex max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-lg flex-col gap-0 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-0 shadow-[0_24px_56px_-14px_rgba(15,23,42,0.32)] sm:rounded-3xl">
+                                    <DialogHeader className="border-b border-[#E2E8F0] bg-white px-5 py-4 pr-12 text-left sm:px-6 sm:py-5">
+                                        <DialogTitle className="font-display text-lg font-bold text-[#0F172A]">
+                                            Form Penilaian Mentor:{' '}
+                                            {studentTarget.mentor_name}
+                                        </DialogTitle>
+                                        <DialogDescription className="text-xs text-[#64748B]">
+                                            Kelas: {studentTarget.class_name} —
+                                            Ulasan bersifat rahasia dan hanya
+                                            dibaca manajemen.
+                                        </DialogDescription>
+                                    </DialogHeader>
+
+                                    <form
+                                        onSubmit={(e) => {
+                                            e.preventDefault();
+                                            form.post('/evaluations', {
+                                                preserveScroll: true,
+                                                onSuccess: () =>
+                                                    setModalOpen(false),
+                                            });
+                                        }}
+                                        className="flex min-h-0 flex-1 flex-col"
+                                    >
+                                        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+                                            <div className="grid gap-1.5">
+                                                <Label>
+                                                    Tuliskan ulasan cara
+                                                    mengajar, ketepatan waktu,
+                                                    keramahan, dan masukan
+                                                </Label>
+                                                <textarea
+                                                    rows={6}
+                                                    value={
+                                                        form.data.review_text
+                                                    }
+                                                    onChange={(e) =>
+                                                        form.setData(
+                                                            'review_text',
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    required
+                                                    minLength={10}
+                                                    placeholder="Ceritakan pengalaman belajar bersama mentor di kelas..."
+                                                    className="rounded-xl border border-[#CBD5E1] p-3.5 text-sm"
+                                                />
+                                                <InputError
+                                                    message={
+                                                        form.errors.review_text
+                                                    }
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <div className="flex flex-col-reverse gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5 sm:flex-row sm:justify-end sm:px-6">
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                onClick={() =>
+                                                    setModalOpen(false)
+                                                }
+                                                className="h-11 rounded-xl bg-white px-5 font-semibold text-[#0F172A]"
+                                            >
+                                                Batal
+                                            </Button>
+                                            <Button
+                                                type="submit"
+                                                disabled={form.processing}
+                                                className="h-11 rounded-xl bg-[#E2A829] px-6 font-semibold text-[#0F172A] hover:bg-[#CA8A04]"
+                                            >
+                                                <Send className="mr-1.5 size-4" />
+                                                {studentTarget.already_submitted
+                                                    ? 'Simpan Perubahan'
+                                                    : 'Kirim Penilaian'}
+                                            </Button>
+                                        </div>
+                                    </form>
+                                </DialogContent>
+                            </Dialog>
+                        </>
                     )}
                 </div>
             </>
@@ -146,7 +244,7 @@ export default function EvaluationsIndex({
             <div className="space-y-6">
                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                     <div>
-                        <h1 className="font-display text-2xl font-bold text-[#0F172A]">
+                        <h1 className="font-display text-[clamp(1.5rem,2.5vw,2rem)] leading-tight font-bold tracking-tight text-[#0F172A]">
                             Hasil Penilaian Akhir Tahun Mentor ({evaluationYear}
                             )
                         </h1>
@@ -156,7 +254,11 @@ export default function EvaluationsIndex({
                         </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                        <Button asChild variant="outline" className="h-10">
+                        <Button
+                            asChild
+                            variant="outline"
+                            className="h-11 rounded-xl"
+                        >
                             <a
                                 href={`/exports/mentor-evaluations/pdf?year=${evaluationYear}`}
                             >
@@ -164,7 +266,11 @@ export default function EvaluationsIndex({
                                 Ekspor PDF
                             </a>
                         </Button>
-                        <Button asChild variant="outline" className="h-10">
+                        <Button
+                            asChild
+                            variant="outline"
+                            className="h-11 rounded-xl"
+                        >
                             <a
                                 href={`/exports/mentor-evaluations/excel?year=${evaluationYear}`}
                             >
@@ -199,7 +305,7 @@ export default function EvaluationsIndex({
                                 { preserveState: true },
                             )
                         }
-                        className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
+                        className="h-11 rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
                     >
                         <option value="">Semua Mentor</option>
                         {mentors.map((m) => (

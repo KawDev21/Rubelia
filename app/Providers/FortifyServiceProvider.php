@@ -5,6 +5,9 @@ namespace App\Providers;
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Models\User;
+use App\Support\ProgressiveLoginRateLimiter;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Lockout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -14,8 +17,10 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Laravel\Fortify\Contracts\LockoutResponse as LockoutResponseContract;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\LoginRateLimiter;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -24,7 +29,27 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(ProgressiveLoginRateLimiter::class);
+        $this->app->alias(ProgressiveLoginRateLimiter::class, LoginRateLimiter::class);
+
+        $this->app->singleton(LockoutResponseContract::class, function ($app) {
+            return new class($app->make(ProgressiveLoginRateLimiter::class)) implements LockoutResponseContract
+            {
+                public function __construct(private readonly ProgressiveLoginRateLimiter $limiter) {}
+
+                public function toResponse($request)
+                {
+                    $seconds = max(1, $this->limiter->availableIn($request));
+                    $duration = ProgressiveLoginRateLimiter::formatDuration($seconds);
+
+                    throw ValidationException::withMessages([
+                        Fortify::username() => [
+                            "Akses login dikunci sementara demi keamanan. Silakan tunggu {$duration} sebelum mencoba lagi.",
+                        ],
+                    ])->status(429);
+                }
+            };
+        });
     }
 
     /**
@@ -46,11 +71,48 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::createUsersUsing(CreateNewUser::class);
 
         Fortify::authenticateUsing(function (Request $request) {
-            $email = Str::lower((string) $request->input(Fortify::username()));
-            $user = User::query()->where('email', $email)->first();
+            $rawEmail = trim((string) $request->input(Fortify::username()));
+            $password = (string) $request->input('password');
+            $email = Str::lower($rawEmail);
 
-            if (! $user || ! Hash::check((string) $request->input('password'), $user->password)) {
-                return null;
+            // Tolak lebih awal bila format bukan email valid atau melebihi batas wajar (cegah fuzzing/payload injeksi)
+            $isMalformed = $email === ''
+                || strlen($email) > 120
+                || strlen($password) > 128
+                || filter_var($email, FILTER_VALIDATE_EMAIL) === false;
+
+            $user = $isMalformed
+                ? null
+                : User::query()->where('email', $email)->first();
+
+            if (! $user || ! Hash::check($password, $user->password)) {
+                event(new Failed(config('fortify.guard'), $user, [
+                    Fortify::username() => $rawEmail,
+                ]));
+
+                /** @var ProgressiveLoginRateLimiter $limiter */
+                $limiter = app(ProgressiveLoginRateLimiter::class);
+                $failures = $limiter->recordFailure($request);
+
+                if ($failures >= ProgressiveLoginRateLimiter::MAX_FREE_ATTEMPTS) {
+                    event(new Lockout($request));
+                    $seconds = max(1, $limiter->availableIn($request));
+                    $duration = ProgressiveLoginRateLimiter::formatDuration($seconds);
+
+                    throw ValidationException::withMessages([
+                        Fortify::username() => [
+                            "Percobaan login gagal {$failures} kali. Demi keamanan, akses dikunci selama {$duration}.",
+                        ],
+                    ])->status(429);
+                }
+
+                $remaining = ProgressiveLoginRateLimiter::MAX_FREE_ATTEMPTS - $failures;
+
+                throw ValidationException::withMessages([
+                    Fortify::username() => [
+                        "Email atau kata sandi tidak sesuai. Sisa percobaan: {$remaining} kali sebelum dikunci 1 menit.",
+                    ],
+                ]);
             }
 
             if (! $user->is_active) {
@@ -71,6 +133,7 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
             'status' => $request->session()->get('status'),
+            'lockoutSeconds' => app(ProgressiveLoginRateLimiter::class)->availableIn($request),
         ]));
 
         Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/reset-password', [
@@ -103,12 +166,6 @@ class FortifyServiceProvider extends ServiceProvider
     {
         RateLimiter::for('two-factor', function (Request $request) {
             return Limit::perMinute(5)->by($request->session()->get('login.id'));
-        });
-
-        RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
-
-            return Limit::perMinute(5)->by($throttleKey);
         });
 
         RateLimiter::for('passkeys', function (Request $request) {

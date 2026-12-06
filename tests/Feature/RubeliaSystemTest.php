@@ -55,13 +55,20 @@ test('walk-in student registration generates R-code email, hashed birth-date pas
     $this->actingAs($admin)
         ->post(route('rubelia.students.store'), [
             'name' => 'Alya Putri',
+            'gender' => 'Perempuan',
+            'religion' => 'Islam',
+            'birth_place' => 'Bekasi',
             'birth_date' => '2013-08-05',
             'education_level_id' => $level->id,
             'study_class_id' => $class->id,
+            'street_address' => 'Jl. Mawar No. 10',
+            'village' => 'Harapan Jaya',
+            'district' => 'Bekasi Utara',
+            'postal_code' => '17124',
+            'student_phone' => '',
+            'student_email' => '',
             'guardian_name' => 'Bapak Hendra',
             'guardian_phone' => '081299887766',
-            'school_name' => 'SMPN 1',
-            'address' => 'Jl. Mawar',
         ])
         ->assertRedirect()
         ->assertSessionHasNoErrors();
@@ -71,7 +78,16 @@ test('walk-in student registration generates R-code email, hashed birth-date pas
 
     expect($student->student_code)->toBe("R{$ym}0001")
         ->and($student->user->email)->toBe(strtolower("R{$ym}0001@rubelia.com"))
-        ->and(Hash::check('05082013', $student->user->password))->toBeTrue();
+        ->and(Hash::check('05082013', $student->user->password))->toBeTrue()
+        ->and($student->gender)->toBe('Perempuan')
+        ->and($student->religion)->toBe('Islam')
+        ->and($student->birth_place)->toBe('Bekasi')
+        ->and($student->street_address)->toBe('Jl. Mawar No. 10')
+        ->and($student->village)->toBe('Harapan Jaya')
+        ->and($student->district)->toBe('Bekasi Utara')
+        ->and($student->postal_code)->toBe('17124')
+        ->and($student->student_phone)->toBeNull()
+        ->and($student->student_email)->toBeNull();
 
     expect(Invoice::query()->where('student_id', $student->id)->where('status', 'paid')->count())->toBe(1)
         ->and(CashTransaction::query()->where('type', 'income')->sum('amount'))->toBe(325000);

@@ -55,7 +55,7 @@ export default function MentorPayrollPage({
             <div className="space-y-6">
                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                     <div>
-                        <h1 className="font-display text-2xl font-bold text-[#0F172A]">
+                        <h1 className="font-display text-[clamp(1.5rem,2.5vw,2rem)] leading-tight font-bold tracking-tight text-[#0F172A]">
                             Rekap Fee Sesi & Kinerja Kehadiran Mentor
                         </h1>
                         <p className="text-sm text-[#475569]">
@@ -76,9 +76,9 @@ export default function MentorPayrollPage({
                                     { preserveState: true },
                                 )
                             }
-                            className="h-10 w-40 bg-white font-mono"
+                            className="h-11 w-40 bg-white font-mono"
                         />
-                        <Button asChild variant="outline" className="h-10">
+                        <Button asChild variant="outline" className="h-11">
                             <a
                                 href={`/exports/mentor-attendance/pdf?month=${month}`}
                             >
@@ -86,7 +86,7 @@ export default function MentorPayrollPage({
                                 PDF
                             </a>
                         </Button>
-                        <Button asChild variant="outline" className="h-10">
+                        <Button asChild variant="outline" className="h-11">
                             <a
                                 href={`/exports/mentor-attendance/excel?month=${month}`}
                             >

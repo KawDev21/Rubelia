@@ -1,7 +1,7 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Support\Facades\RateLimiter;
+use App\Support\ProgressiveLoginRateLimiter;
 use Laravel\Fortify\Features;
 
 test('login screen can be rendered', function () {
@@ -63,15 +63,77 @@ test('users can logout', function () {
     $this->assertGuest();
 });
 
-test('users are rate limited', function () {
+test('login locks for 1 minute after 3 failed attempts and escalates duration on continuous failures', function () {
     $user = User::factory()->create();
+    $limiter = app(ProgressiveLoginRateLimiter::class);
 
-    RateLimiter::increment(md5('login'.implode('|', [$user->email, '127.0.0.1'])), amount: 5);
+    // Gagal ke-1 dan ke-2 belum mengunci
+    $this->postJson(route('login.store'), ['email' => $user->email, 'password' => 'wrong-1'])
+        ->assertUnprocessable();
+    $this->postJson(route('login.store'), ['email' => $user->email, 'password' => 'wrong-2'])
+        ->assertUnprocessable();
 
-    $response = $this->post(route('login.store'), [
-        'email' => $user->email,
-        'password' => 'wrong-password',
-    ]);
+    expect($limiter->availableIn(request()))->toBe(0);
 
-    $response->assertTooManyRequests();
+    // Gagal ke-3 langsung mengunci selama 60 detik (1 menit)
+    $this->postJson(route('login.store'), ['email' => $user->email, 'password' => 'wrong-3'])
+        ->assertTooManyRequests();
+
+    expect($limiter->availableIn(request()))->toBeBetween(58, 60);
+
+    // Selama masa kunci 1 menit, bahkan password benar pun tetap ditolak
+    $this->postJson(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+        ->assertTooManyRequests();
+    $this->assertGuest();
+
+    // Setelah 1 menit berlalu, gagal ke-4 beruntun menaikkan durasi kunci menjadi 2 menit (120 detik)
+    $this->travel(61)->seconds();
+
+    $this->postJson(route('login.store'), ['email' => $user->email, 'password' => 'wrong-4'])
+        ->assertTooManyRequests();
+
+    expect($limiter->availableIn(request()))->toBeBetween(118, 120);
+
+    // Setelah 2 menit berlalu, gagal ke-5 beruntun menaikkan durasi kunci menjadi 4 menit (240 detik)
+    $this->travel(121)->seconds();
+
+    $this->postJson(route('login.store'), ['email' => $user->email, 'password' => 'wrong-5'])
+        ->assertTooManyRequests();
+
+    expect($limiter->availableIn(request()))->toBeBetween(238, 240);
+
+    // Setelah masa kunci selesai, login berhasil dan penghitung di-reset ke 0
+    $this->travel(241)->seconds();
+
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+        ->assertRedirect(route('dashboard', absolute: false));
+
+    $this->assertAuthenticatedAs($user);
+    expect($limiter->attempts(request()))->toBe(0);
+});
+
+test('sql injection payloads on login are safely rejected and trigger IP lockout', function () {
+    User::factory()->create(['email' => 'admin@owner.rubelia.com']);
+
+    $payloads = [
+        "' OR '1'='1' --",
+        "admin@owner.rubelia.com' UNION SELECT 1,2,3 --",
+        '" OR 1=1; DROP TABLE users; --',
+    ];
+
+    foreach ($payloads as $idx => $payload) {
+        $res = $this->postJson(route('login.store'), [
+            'email' => $payload,
+            'password' => "' OR '1'='1",
+        ]);
+
+        if ($idx < 2) {
+            $res->assertUnprocessable();
+        } else {
+            $res->assertTooManyRequests();
+        }
+    }
+
+    $this->assertGuest();
+    expect(User::query()->count())->toBe(1);
 });
